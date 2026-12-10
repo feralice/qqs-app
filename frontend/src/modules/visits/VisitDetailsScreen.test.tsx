@@ -327,3 +327,46 @@ test("tapping arrival twice records a single check-in", async () => {
 
   assert.equal(started.length, 1);
 });
+
+function renderReschedule(status: "assigned" | "in_progress", rescheduleVisit?: (id: string, body: { scheduledFor: string; reason: string; operationId: string }) => Promise<VisitDetails>) {
+  let tree: ReturnType<typeof create>;
+  act(() => {
+    tree = create(
+      React.createElement(VisitDetailsScreen, {
+        visit: { ...sampleVisit, status },
+        api: {
+          createVisit: async () => sampleVisit,
+          startVisit: async () => sampleVisit,
+          finishVisit: async () => sampleVisit,
+          rescheduleVisit,
+        },
+        locationProvider: { getArrivalLocation: async () => ({ status: "denied" as const }) },
+        availableEmployees: dummyEmployees,
+        store: new VisitStore(),
+        queue: new SyncQueue(),
+      }),
+    );
+  });
+  return tree!;
+}
+
+test("a visit that has not started offers to reschedule and shows the new date", async () => {
+  const sent: Array<{ scheduledFor: string; reason: string; operationId: string }> = [];
+  const tree = renderReschedule("assigned", async (_id, body) => {
+    sent.push(body);
+    return { ...sampleVisit, scheduledFor: body.scheduledFor };
+  });
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Reagendar visita" }).props.onPress());
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Motivo: Cliente em reunião" }).props.onPress());
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Confirmar novo horário" }).props.onPress());
+
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].reason, "Cliente em reunião");
+  assert.ok(sent[0].operationId.length > 0);
+  assert.match(JSON.stringify(tree.toJSON()), /Visita reagendada/);
+});
+
+test("a visit in progress cannot be rescheduled", () => {
+  const tree = renderReschedule("in_progress", async () => sampleVisit);
+  assert.equal(tree.root.findAllByProps({ accessibilityLabel: "Reagendar visita" }).length, 0);
+});

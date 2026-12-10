@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { VisitPhoto } from "@qqs/contracts";
 
+import { pickPhotoFromDevice, type PhotoPickResult, type PhotoSource } from "../../../modules/visits/photo-source";
 import { theme } from "../theme";
 import { styles } from "./PhotoEvidencePicker.styles";
 
@@ -12,6 +13,8 @@ export type PhotoEvidencePickerProps = {
   onRemovePhoto: (photoId: string) => void;
   onUpdateCaption: (photoId: string, caption: string) => void;
   editable?: boolean;
+  // Injetável para teste; por padrão abre a câmera ou a galeria do aparelho.
+  pickPhoto?: (source: PhotoSource) => Promise<PhotoPickResult>;
 };
 
 export function PhotoEvidencePicker({
@@ -20,22 +23,38 @@ export function PhotoEvidencePicker({
   onRemovePhoto,
   onUpdateCaption,
   editable = true,
+  pickPhoto = pickPhotoFromDevice,
 }: PhotoEvidencePickerProps) {
-  function handleCapture(source: "camera" | "gallery") {
-    const newPhoto: VisitPhoto = {
+  const [notice, setNotice] = useState<string>();
+  async function handleCapture(source: PhotoSource) {
+    setNotice(undefined);
+    let result: PhotoPickResult;
+    try {
+      result = await pickPhoto(source);
+    } catch {
+      setNotice("Não foi possível abrir agora. Tente de novo.");
+      return;
+    }
+    if (result.status === "denied") {
+      setNotice(source === "camera"
+        ? "Permita o acesso à câmera nas configurações do celular para tirar fotos."
+        : "Permita o acesso às fotos nas configurações do celular para escolher da galeria.");
+      return;
+    }
+    if (result.status !== "picked") return;
+    onAddPhoto({
       id: `photo-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-      uri: `https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&w=400&q=80`,
-      caption: source === "camera" ? "Foto tirada em campo" : "Foto da galeria",
+      uri: result.uri,
+      caption: "",
       takenAt: new Date().toISOString(),
-    };
-    onAddPhoto(newPhoto);
+    });
   }
 
   return (
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Ionicons name="camera" size={18} color={theme.colors.corporateBlue} />
+          <Ionicons name="camera" size={18} color={theme.colors.primary} />
           <Text style={styles.title}>Fotos e Evidências</Text>
         </View>
         <View style={styles.badge}>
@@ -56,7 +75,7 @@ export function PhotoEvidencePicker({
             onPress={() => handleCapture("camera")}
             style={styles.actionButton}
           >
-            <Ionicons name="camera-outline" size={18} color={theme.colors.corporateBlue} />
+            <Ionicons name="camera-outline" size={18} color={theme.colors.primary} />
             <Text style={styles.actionText}>Tirar Foto</Text>
           </Pressable>
 
@@ -66,15 +85,17 @@ export function PhotoEvidencePicker({
             onPress={() => handleCapture("gallery")}
             style={styles.actionButton}
           >
-            <Ionicons name="images-outline" size={18} color={theme.colors.corporateBlue} />
+            <Ionicons name="images-outline" size={18} color={theme.colors.primary} />
             <Text style={styles.actionText}>Galeria</Text>
           </Pressable>
         </View>
       )}
 
+      {notice && <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text>}
+
       {photos.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Ionicons name="image-outline" size={32} color="#CBD5E1" />
+          <Ionicons name="image-outline" size={32} color={theme.colors.borderStrong} />
           <Text style={styles.emptyText}>Nenhuma evidência fotográfica anexada.</Text>
         </View>
       ) : (
@@ -106,7 +127,7 @@ export function PhotoEvidencePicker({
                 editable={editable}
                 onChangeText={(text) => onUpdateCaption(photo.id, text)}
                 placeholder="Adicione uma legenda para a foto..."
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={theme.colors.textSubtle}
                 style={styles.captionInput}
                 value={photo.caption ?? ""}
               />

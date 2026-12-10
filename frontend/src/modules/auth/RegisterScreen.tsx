@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text } from "react-native";
 import { useRouter } from "expo-router";
 
 import { Button } from "../../shared/ui/components/Button";
 import { TextField } from "../../shared/ui/components/TextField";
 import { useAuth } from "./AuthContext";
 import { styles } from "./LoginScreen.styles";
+import { AuthLayout } from "./AuthLayout";
+import { Banner } from "../../shared/ui/components/Feedback";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -61,61 +63,62 @@ export function RegisterScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-        <View style={styles.logoWrap}>
-          <Text style={styles.brand}>QQS App</Text>
-          <Text style={styles.tagline}>Criar conta de técnico</Text>
-        </View>
-        <View style={styles.card}>
-          <Text style={styles.title}>Criar conta</Text>
-          {formError && <Text style={styles.error}>{formError}</Text>}
-          <TextField
-            label="Nome"
-            value={name}
-            onChangeText={(value) => {
-              setName(value);
-              if (nameError) setNameError(undefined);
-            }}
-            placeholder="Seu nome completo"
-            error={nameError}
-          />
-          <TextField
-            label="E-mail"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="email-address"
-            value={email}
-            onChangeText={(value) => {
-              setEmail(value);
-              if (emailError) setEmailError(undefined);
-            }}
-            placeholder="seuemail@empresa.com"
-            error={emailError}
-          />
-          <TextField
-            label="Senha"
-            secureTextEntry
-            value={password}
-            onChangeText={(value) => {
-              setPassword(value);
-              if (passwordError) setPasswordError(undefined);
-            }}
-            placeholder="Pelo menos 6 caracteres"
-            error={passwordError}
-          />
-          <Button
-            label="Criar conta"
-            loading={loading}
-            disabled={!name || !email || !password}
-            onPress={handleSubmit}
-            style={styles.submitButton}
-          />
-          <Pressable onPress={() => router.back()} style={{ marginTop: 16, alignItems: "center" }}>
-            <Text style={styles.tagline}>Já tenho conta, entrar</Text>
+    <AuthLayout
+      title="Crie sua conta"
+      subtitle="Cadastro para técnicos de campo."
+      footer={
+        <>
+          <Text style={styles.footerText}>Já tem acesso?</Text>
+          <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.footerLink}>
+            <Text style={styles.footerLinkText}>Já tenho conta</Text>
           </Pressable>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </>
+      }
+    >
+      {formError && <Banner tone="danger" message={formError} />}
+      <TextField
+        label="Nome"
+        icon="person-outline"
+        value={name}
+        onChangeText={(value) => {
+          setName(value);
+          if (nameError) setNameError(undefined);
+        }}
+        placeholder="Seu nome completo"
+        error={nameError}
+      />
+      <TextField
+        label="E-mail"
+        icon="mail-outline"
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        value={email}
+        onChangeText={(value) => {
+          setEmail(value);
+          if (emailError) setEmailError(undefined);
+        }}
+        placeholder="seuemail@empresa.com"
+        error={emailError}
+      />
+      <TextField
+        label="Senha"
+        icon="lock-closed-outline"
+        secureTextEntry
+        value={password}
+        onChangeText={(value) => {
+          setPassword(value);
+          if (passwordError) setPasswordError(undefined);
+        }}
+        placeholder="Pelo menos 6 caracteres"
+        error={passwordError}
+      />
+      <Button
+        label="Criar conta"
+        loading={loading}
+        disabled={!name || !email || !password}
+        onPress={handleSubmit}
+      />
+    </AuthLayout>
   );
 }

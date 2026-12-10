@@ -1,29 +1,56 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import type { ClientSummary, CreateClientRequest } from "@qqs/contracts";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Image, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import type { ClientSummary } from "@qqs/contracts";
 
+import { Avatar } from "../../shared/ui/components/Avatar";
 import { Badge } from "../../shared/ui/components/Badge";
+import { Button } from "../../shared/ui/components/Button";
+import { Card } from "../../shared/ui/components/Card";
+import { Banner, EmptyState } from "../../shared/ui/components/Feedback";
+import { ScreenHeader } from "../../shared/ui/components/ScreenHeader";
+import { SearchField } from "../../shared/ui/components/SearchField";
+import { SegmentedControl } from "../../shared/ui/components/SegmentedControl";
+import { Screen } from "../../shared/ui/layout/Screen";
+import { onlyDigits } from "../../shared/format/masks";
 import { theme } from "../../shared/ui/theme";
 import type { ClientApi } from "./client-api";
-import { ApiError } from "../../shared/http/api-error";
-import { ClientForm } from "./ClientForm";
+import { styles } from "./ClientsScreen.styles";
 
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError && error.status === 409) return "CNPJ já cadastrado em outra empresa.";
-  if (error instanceof ApiError && error.status === 400) return "Dados inválidos. Confira os campos.";
-  return "Não foi possível salvar. Verifique a conexão.";
+type StatusFilter = "active" | "inactive" | "all";
+const STOCK_PREVIEW = 3;
+
+export function formatLiters(liters: number): string {
+  return `${liters.toLocaleString("pt-BR", { maximumFractionDigits: 12 })} L`;
 }
 
-export function ClientsScreen({ api }: { api: ClientApi }) {
-  const [clients, setClients] = useState<ClientSummary[]>([]);
+function matches(client: ClientSummary, query: string): boolean {
+  const text = query.trim().toLowerCase();
+  if (!text) return true;
+  const digits = onlyDigits(text);
+  return client.name.toLowerCase().includes(text) || (digits.length > 0 && client.cnpj.includes(digits));
+}
+
+export function ClientsScreen({
+  api,
+  onOpenClient,
+  onNewClient,
+  reloadKey = 0,
+}: {
+  api: ClientApi;
+  onOpenClient?: (clientId: string, section?: "stock") => void;
+  onNewClient?: () => void;
+  reloadKey?: number;
+}) {
+  const [clients, setClients] = useState<ClientSummary[]>();
   const [loadError, setLoadError] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string>();
+  const [filter, setFilter] = useState<StatusFilter>("active");
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setClients(await api.listClients({ includeInactive: true }));
+      const list = await api.listClients({ includeInactive: true });
+      setClients([...list].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")));
       setLoadError(false);
     } catch {
       setLoadError(true);
@@ -32,77 +59,87 @@ export function ClientsScreen({ api }: { api: ClientApi }) {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, reloadKey]);
 
-  async function create(request: CreateClientRequest) {
-    setSaving(true);
-    setFormError(undefined);
-    try {
-      await api.createClient(request);
-      setCreating(false);
-      await load();
-    } catch (error) {
-      setFormError(errorMessage(error));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function toggleActive(client: ClientSummary) {
-    const updated = await api.updateClient(client.id, { active: !client.active });
-    setClients((current) => current.map((item) => (item.id === client.id ? updated : item)));
-  }
+  const visible = useMemo(
+    () => (clients ?? []).filter((client) => (filter === "all" || client.active === (filter === "active")) && matches(client, query)),
+    [clients, filter, query],
+  );
 
   return (
-    <ScrollView contentContainerStyle={{ gap: theme.spacing.md, padding: theme.spacing.md }}>
-      <Text style={{ color: theme.colors.darkGray, fontSize: 22, fontWeight: "700" }}>Empresas</Text>
+    <Screen scroll>
+      <ScreenHeader title="Empresas" subtitle="Cadastro, local de check-in e estoque de cada empresa."
+        action={onNewClient ? { label: "Nova empresa", icon: "add", onPress: onNewClient } : undefined} />
+      <SearchField label="Buscar empresa" placeholder="Buscar por nome ou CNPJ" value={query} onChangeText={setQuery} />
+      <SegmentedControl accessibilityLabel="Filtrar por situação" value={filter} onChange={setFilter}
+        options={[{ value: "active", label: "Ativas" }, { value: "inactive", label: "Inativas" }, { value: "all", label: "Todas" }]} />
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={creating ? "Fechar cadastro" : "Nova empresa"}
-        onPress={() => setCreating((open) => !open)}
-        style={{ backgroundColor: theme.colors.corporateBlue, borderRadius: theme.radius.md, padding: 12 }}
-      >
-        <Text style={{ color: theme.colors.white, fontWeight: "700", textAlign: "center" }}>
-          {creating ? "Fechar cadastro" : "+ Nova empresa"}
-        </Text>
-      </Pressable>
+      {loadError && <Banner tone="danger" message="Não foi possível carregar as empresas. Verifique a conexão." actionLabel="Tentar novamente" onAction={load} />}
+      {!clients && !loadError && <Text style={styles.loading}>Carregando empresas...</Text>}
+      {clients && visible.length === 0 && (
+        <EmptyState icon="business-outline"
+          title={clients.length === 0 ? "Nenhuma empresa cadastrada" : "Nenhuma empresa encontrada"}
+          description={clients.length === 0 ? "Toque em Nova empresa para cadastrar a primeira." : "Tente outra busca ou outro filtro."} />
+      )}
 
-      {creating && <ClientForm submitting={saving} error={formError} onSubmit={create} />}
+      {visible.map((client) => {
+        const products = client.products ?? [];
+        return (
+          <Card key={client.id}>
+            <View style={styles.header}>
+              {client.photo ? (
+                <Image source={{ uri: client.photo }} accessibilityLabel={`Foto de ${client.name}`} style={styles.photo} />
+              ) : (
+                <Avatar name={client.name} size={48} />
+              )}
+              <View style={styles.headerText}>
+                <Text numberOfLines={2} style={styles.name}>{client.name}</Text>
+                <View style={styles.addressRow}>
+                  <Ionicons name="location-outline" size={theme.size.iconSm} color={theme.colors.textSubtle} />
+                  <Text numberOfLines={1} style={styles.address}>{client.address}</Text>
+                </View>
+              </View>
+              <Badge label={client.active ? "Ativa" : "Inativa"} variant={client.active ? "success" : "neutral"} />
+            </View>
 
-      {loadError && <Text style={{ color: theme.colors.darkGray }}>Não foi possível carregar as empresas.</Text>}
+            <View style={styles.stock}>
+              <View style={styles.stockHeader}>
+                <Ionicons name="water-outline" size={theme.size.icon} color={theme.colors.accent} />
+                <Text style={styles.stockTitle}>Estoque</Text>
+                <Text style={styles.systems}>{`${client.systems.length} ${client.systems.length === 1 ? "sistema" : "sistemas"}`}</Text>
+              </View>
+              {products.length === 0 ? (
+                <Text style={styles.stockEmpty}>Sem estoque cadastrado</Text>
+              ) : (
+                <>
+                  {products.slice(0, STOCK_PREVIEW).map((product) => (
+                    <View key={product.name} style={styles.stockRow}>
+                      <Text numberOfLines={1} style={styles.productName}>{product.name}</Text>
+                      <Text style={styles.productLiters}>{formatLiters(product.liters)}</Text>
+                    </View>
+                  ))}
+                  {products.length > STOCK_PREVIEW && (
+                    <Text style={styles.stockMore}>{`+${products.length - STOCK_PREVIEW} ${products.length - STOCK_PREVIEW === 1 ? "produto" : "produtos"}`}</Text>
+                  )}
+                </>
+              )}
+            </View>
 
-      {clients.map((client) => (
-        <View
-          key={client.id}
-          style={{
-            backgroundColor: theme.colors.white,
-            borderColor: theme.colors.lightBlue,
-            borderRadius: theme.radius.md,
-            borderWidth: 1,
-            gap: 4,
-            padding: theme.spacing.md,
-          }}
-        >
-          <View style={{ alignItems: "center", flexDirection: "row", justifyContent: "space-between" }}>
-            <Text style={{ color: theme.colors.darkGray, flex: 1, fontWeight: "700" }}>{client.name}</Text>
-            <Badge label={client.active ? "Ativa" : "Inativa"} variant={client.active ? "success" : "neutral"} />
-          </View>
-          <Text style={{ color: theme.colors.darkGray }}>{client.address}</Text>
-          <Text style={{ color: theme.colors.darkGray }}>
-            {`Raio de ${client.radiusMeters} m · ${client.systems.length} sistemas`}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${client.active ? "Inativar" : "Reativar"} ${client.name}`}
-            onPress={() => toggleActive(client)}
-          >
-            <Text style={{ color: theme.colors.corporateBlue, fontWeight: "700" }}>
-              {client.active ? "Inativar" : "Reativar"}
-            </Text>
-          </Pressable>
-        </View>
-      ))}
-    </ScrollView>
+            {onOpenClient && (
+              <View style={styles.actions}>
+                <View style={styles.action}>
+                  <Button label="Editar estoque" accessibilityLabel={`Editar estoque de ${client.name}`} icon="water-outline" variant="secondary" compact
+                    onPress={() => onOpenClient(client.id, "stock")} />
+                </View>
+                <View style={styles.action}>
+                  <Button label="Editar empresa" accessibilityLabel={`Editar ${client.name}`} icon="create-outline" variant="secondary" compact
+                    onPress={() => onOpenClient(client.id)} />
+                </View>
+              </View>
+            )}
+          </Card>
+        );
+      })}
+    </Screen>
   );
 }

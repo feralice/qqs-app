@@ -1,23 +1,23 @@
 import React, { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Text, View } from "react-native";
 import type { ClientSummary, EmployeeSummary } from "@qqs/contracts";
 
+import { Button } from "../../shared/ui/components/Button";
+import { Banner } from "../../shared/ui/components/Feedback";
+import { BottomSheet } from "../../shared/ui/components/BottomSheet";
+import { DateField } from "../../shared/ui/components/DateField";
+import { TextField } from "../../shared/ui/components/TextField";
 import { ClientPicker } from "../clients/ClientPicker";
-import { theme } from "../../shared/ui/theme";
-import { styles } from "./AdminScheduleModal.styles";
+import { TechnicianPicker } from "./TechnicianPicker";
+import { localDateString, toScheduledFor } from "../../shared/format/schedule";
+import { formSheetStyles as styles } from "../../shared/ui/formSheet.styles";
+
+export { toScheduledFor };
 
 export type AdminScheduleDraft = {
   client: ClientSummary;
-  employeeId: string;
+  // Equipe escolhida; o primeiro é o técnico responsável.
+  employeeIds: string[];
   scheduledFor: string;
 };
 
@@ -30,28 +30,6 @@ export type AdminScheduleModalProps = {
   loading?: boolean;
 };
 
-// Data e hora digitadas são do fuso do aparelho (Manaus, UTC-4), não UTC.
-export function toScheduledFor(date: string, time: string): string | undefined {
-  const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
-  const timeMatch = /^(\d{2}):(\d{2})$/.exec(time);
-  if (!dateMatch || !timeMatch) return undefined;
-  const [year, month, day] = dateMatch.slice(1).map(Number);
-  const [hours, minutes] = timeMatch.slice(1).map(Number);
-  const local = new Date(year, month - 1, day, hours, minutes);
-  const sameFields =
-    local.getFullYear() === year &&
-    local.getMonth() === month - 1 &&
-    local.getDate() === day &&
-    local.getHours() === hours &&
-    local.getMinutes() === minutes;
-  return sameFields ? local.toISOString() : undefined;
-}
-
-function localDateString(now = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 export function AdminScheduleModal({
   visible,
   onClose,
@@ -62,144 +40,87 @@ export function AdminScheduleModal({
 }: AdminScheduleModalProps) {
   const [client, setClient] = useState<ClientSummary>();
   const [dateError, setDateError] = useState(false);
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string | undefined>(employees[0]?.id);
+  const [saveError, setSaveError] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [date, setDate] = useState(localDateString);
-
-  useEffect(() => {
-    if (!employees.some((employee) => employee.id === selectedEmployeeId)) {
-      setSelectedEmployeeId(employees[0]?.id);
-    }
-  }, [employees, selectedEmployeeId]);
   const [time, setTime] = useState("09:00");
+
+  // Técnico desativado ou removido da lista sai da seleção.
+  useEffect(() => {
+    setSelectedIds((current) => {
+      const valid = current.filter((id) => employees.some((employee) => employee.id === id));
+      return valid.length === current.length ? current : valid;
+    });
+  }, [employees]);
+
+  function toggle(employeeId: string) {
+    setSelectedIds((current) => (current.includes(employeeId) ? current.filter((id) => id !== employeeId) : [...current, employeeId]));
+  }
+
   async function handleSubmit() {
     const scheduledFor = toScheduledFor(date, time);
     setDateError(!scheduledFor);
-    if (!client || !scheduledFor || !selectedEmployeeId) return;
-    await onSave({ client, employeeId: selectedEmployeeId, scheduledFor });
-    setClient(undefined);
-    onClose();
+    if (!client || !scheduledFor || selectedIds.length === 0) return;
+    setSaveError(false);
+    try {
+      await onSave({ client, employeeIds: selectedIds, scheduledFor });
+      setClient(undefined);
+      setSelectedIds([]);
+      onClose();
+    } catch {
+      setSaveError(true);
+    }
   }
 
+  const canSave = Boolean(client) && selectedIds.length > 0 && !loading;
+
   return (
-    <Modal
-      animationType="slide"
-      onRequestClose={onClose}
-      transparent={true}
+    <BottomSheet
       visible={visible}
+      title="Agendar visita"
+      onClose={onClose}
+      footer={
+        <>
+          <Button label="Confirmar agendamento" accessibilityLabel="Salvar agendamento" icon="checkmark" loading={loading}
+            disabled={!canSave} onPress={handleSubmit} />
+          <Button label="Cancelar" accessibilityLabel="Cancelar agendamento" variant="ghost" disabled={loading} onPress={onClose} />
+        </>
+      }
     >
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalCard}>
-          <View style={styles.headerRow}>
-            <View style={styles.titleGroup}>
-              <Ionicons name="calendar-outline" size={22} color={theme.colors.corporateBlue} />
-              <Text style={styles.title}>Agendar Nova Visita</Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Fechar modal"
-              onPress={onClose}
-              style={styles.closeButton}
-            >
-              <Ionicons name="close" size={22} color="#64748B" />
-            </Pressable>
+      <View style={styles.block}>
+        <Text style={styles.label}>1. Empresa</Text>
+        {clients.length === 0 ? (
+          <Banner tone="warning" message="Cadastre uma empresa antes de agendar." />
+        ) : (
+          <ClientPicker clients={clients} selectedId={client?.id} onSelect={setClient} />
+        )}
+      </View>
+
+      <View style={styles.block}>
+        <Text style={styles.label}>2. Técnicos</Text>
+        <Text style={styles.help}>Escolha quem vai atender. O primeiro escolhido fica como responsável.</Text>
+        {employees.length === 0 ? (
+          <Banner tone="warning" message="Cadastre um técnico ativo para agendar." />
+        ) : (
+          <TechnicianPicker employees={employees} selectedIds={selectedIds} onToggle={toggle} />
+        )}
+      </View>
+
+      <View style={styles.block}>
+        <Text style={styles.label}>3. Data e horário</Text>
+        <View style={styles.row}>
+          <View style={styles.halfCol}>
+            <DateField label="Data" buttonLabel="Data do agendamento" value={date} onChange={setDate} />
           </View>
-
-          <Text style={styles.subtitle}>
-            Escolha a empresa cadastrada e o técnico responsável:
-          </Text>
-
-          <ScrollView contentContainerStyle={styles.formScroll} showsVerticalScrollIndicator={false}>
-            <Text style={styles.label}>Empresa / Cliente *</Text>
-            {clients.length === 0 ? (
-              <Text style={styles.subtitle}>Cadastre uma empresa antes de agendar.</Text>
-            ) : (
-              <ClientPicker clients={clients} selectedId={client?.id} onSelect={setClient} />
-            )}
-
-            <Text style={styles.label}>Técnico Responsável *</Text>
-            <View style={styles.employeeChips}>
-              {employees.map((emp) => {
-                const isSelected = emp.id === selectedEmployeeId;
-                return (
-                  <Pressable
-                    key={emp.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Selecionar técnico ${emp.name}`}
-                    onPress={() => setSelectedEmployeeId(emp.id)}
-                    style={[styles.employeeChip, isSelected && styles.employeeChipSelected]}
-                  >
-                    <Text
-                      style={[
-                        styles.employeeChipText,
-                        isSelected && styles.employeeChipTextSelected,
-                      ]}
-                    >
-                      {emp.name}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.row}>
-              <View style={styles.halfCol}>
-                <Text style={styles.label}>Data *</Text>
-                <TextInput
-                  accessibilityLabel="Data do agendamento"
-                  onChangeText={setDate}
-                  placeholder="AAAA-MM-DD"
-                  placeholderTextColor="#94A3B8"
-                  style={styles.input}
-                  value={date}
-                />
-              </View>
-
-              <View style={styles.halfCol}>
-                <Text style={styles.label}>Horário *</Text>
-                <TextInput
-                  accessibilityLabel="Horário do agendamento"
-                  onChangeText={setTime}
-                  placeholder="09:00"
-                  placeholderTextColor="#94A3B8"
-                  style={styles.input}
-                  value={time}
-                />
-              </View>
-            </View>
-
-            {dateError && <Text style={styles.subtitle}>Data ou horário inválidos.</Text>}
-
-            <View style={styles.actionRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Cancelar agendamento"
-                disabled={loading}
-                onPress={onClose}
-                style={styles.cancelButton}
-              >
-                <Text style={styles.cancelButtonText}>Cancelar</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Salvar agendamento"
-                disabled={loading || !client || !selectedEmployeeId}
-                onPress={handleSubmit}
-                style={[
-                  styles.saveButton,
-                  (!client || loading) && styles.saveButtonDisabled,
-                ]}
-              >
-                {loading ? (
-                  <ActivityIndicator color={theme.colors.white} size="small" />
-                ) : (
-                  <Text style={styles.saveButtonText}>Confirmar Agendamento</Text>
-                )}
-              </Pressable>
-            </View>
-          </ScrollView>
+          <View style={styles.halfCol}>
+            <TextField label="Horário" accessibilityLabel="Horário do agendamento" hint="HH:MM" value={time}
+              onChangeText={setTime} placeholder="09:00" keyboardType="numbers-and-punctuation" />
+          </View>
         </View>
       </View>
-    </Modal>
+
+      {dateError && <Banner tone="danger" message="Data ou horário inválidos." />}
+      {saveError && <Banner tone="danger" message="Não foi possível agendar. Verifique a conexão e tente novamente." />}
+    </BottomSheet>
   );
 }

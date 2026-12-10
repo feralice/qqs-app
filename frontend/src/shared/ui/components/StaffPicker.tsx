@@ -23,7 +23,7 @@ export function StaffPicker({
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Ionicons name="people" size={18} color={theme.colors.corporateBlue} />
+          <Ionicons name="people" size={18} color={theme.colors.primary} />
           <Text style={styles.title}>Equipe presente</Text>
         </View>
         <View style={styles.badge}>

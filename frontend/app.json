@@ -5,6 +5,12 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "scheme": "qqs",
+    "android": {
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "web": {
+      "output": "single"
+    },
     "plugins": [
       "expo-router",
       [
@@ -14,6 +20,13 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permita o acesso às fotos para anexar imagens da visita.",
+          "cameraPermission": "Permita o uso da câmera para fotografar os equipamentos da visita."
+        }
+      ],
       "expo-sqlite"
     ],
     "experiments": {

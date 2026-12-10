@@ -27,11 +27,12 @@ const testVisits: VisitDetails[] = [
   },
 ];
 
-test("AdminHomeScreen renders supervisor dashboard, calendar strip, metrics and modules", () => {
+test("AdminHomeScreen greets the supervisor and shows the day summary without fake metrics", () => {
   let tree: ReturnType<typeof create>;
   act(() => {
     tree = create(
       React.createElement(AdminHomeScreen, {
+        userName: "Maria Souza",
         initialDate: "2026-09-22",
         visits: testVisits,
         employees: testEmployees,
@@ -40,16 +41,13 @@ test("AdminHomeScreen renders supervisor dashboard, calendar strip, metrics and 
   });
 
   const output = JSON.stringify(tree!.toJSON());
-  assert.match(output, /Painel de Controle e Gestão Operacional/);
+  assert.match(output, /Olá, Maria/);
   assert.match(output, /Resumo do dia/);
-  assert.match(output, /Supervisor/);
-  assert.match(output, /\+ Agendar Nova Visita/);
-  assert.match(output, /Agenda Semanal/);
-  assert.match(output, /Gases da Amazônia/);
-  assert.match(output, /Métricas da Operação/);
-  assert.match(output, /Visitas Hoje/);
-  assert.match(output, /Técnicos Ativos/);
-  assert.match(output, /Módulos do Sistema/);
+  assert.match(output, /Agendar nova visita/);
+  assert.match(output, /Equipe em campo/);
+  assert.doesNotMatch(output, /Métricas da Operação/);
+  assert.doesNotMatch(output, /Módulos do Sistema/);
+  assert.doesNotMatch(output, /Tempo Médio|Precisão GPS/);
 });
 
 test("AdminScheduleModal schedules a registered company for the chosen technician", async () => {
@@ -74,7 +72,7 @@ test("AdminScheduleModal schedules a registered company for the chosen technicia
   });
 
   const output = JSON.stringify(tree!.toJSON());
-  assert.match(output, /Agendar Nova Visita/);
+  assert.match(output, /Agendar visita/);
   assert.match(output, /Carlos Silva/);
   assert.match(output, /Marcos Lima/);
 
@@ -83,17 +81,18 @@ test("AdminScheduleModal schedules a registered company for the chosen technicia
 
   await act(async () => tree!.root.findByProps({ accessibilityLabel: "Escolher Ambev Manaus" }).props.onPress());
   await act(async () => tree!.root.findByProps({ accessibilityLabel: "Selecionar técnico Marcos Lima" }).props.onPress());
-  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Data do agendamento" }).props.onChangeText("2026-10-05"));
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Data do agendamento" }).props.onPress());
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Escolher dia 15" }).props.onPress());
   await act(async () => tree!.root.findByProps({ accessibilityLabel: "Horário do agendamento" }).props.onChangeText("14:30"));
   await act(async () => confirmButton().props.onPress());
 
   assert.equal(savedData?.client.id, "client-002");
-  assert.equal(savedData?.employeeId, "emp-2");
-  assert.equal(savedData?.scheduledFor, new Date(2026, 9, 5, 14, 30).toISOString());
+  assert.deepEqual(savedData?.employeeIds, ["emp-2"]);
+  assert.equal(savedData?.scheduledFor, new Date(new Date().getFullYear(), new Date().getMonth(), 15, 14, 30).toISOString());
   assert.equal(closed, true);
 });
 
-test("AdminScheduleModal rejects an invalid date", async () => {
+test("AdminScheduleModal rejects an invalid time", async () => {
   let saved = false;
   let tree: ReturnType<typeof create>;
   await act(async () => {
@@ -110,7 +109,7 @@ test("AdminScheduleModal rejects an invalid date", async () => {
     );
   });
   await act(async () => tree!.root.findByProps({ accessibilityLabel: "Escolher Ambev Manaus" }).props.onPress());
-  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Data do agendamento" }).props.onChangeText("31/02"));
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Horário do agendamento" }).props.onChangeText("99:99"));
   await act(async () => tree!.root.findByProps({ accessibilityLabel: "Salvar agendamento" }).props.onPress());
 
   assert.equal(saved, false);
@@ -133,23 +132,55 @@ test("AdminHomeScreen opens the companies screen", () => {
     );
   });
 
-  act(() => tree!.root.findByProps({ accessibilityLabel: "Gerenciar empresas" }).props.onPress());
+  act(() => tree!.root.findByProps({ accessibilityLabel: "Empresas" }).props.onPress());
   assert.equal(opened, 1);
 });
 
-test("AdminHomeScreen shows visits loaded after the first render", () => {
+test("AdminScheduleModal schedules a team and the first technician chosen is the responsible", async () => {
+  let savedData: AdminScheduleDraft | undefined;
   let tree: ReturnType<typeof create>;
-  act(() => {
-    tree = create(React.createElement(AdminHomeScreen, { initialDate: "2026-09-22", visits: [], employees: testEmployees }));
-  });
-  act(() => {
-    tree!.update(React.createElement(AdminHomeScreen, { initialDate: "2026-09-22", visits: testVisits, employees: testEmployees }));
+  await act(async () => {
+    tree = create(
+      React.createElement(AdminScheduleModal, {
+        visible: true,
+        employees: testEmployees,
+        clients: sampleClients,
+        onClose: () => undefined,
+        onSave: (data: AdminScheduleDraft) => {
+          savedData = data;
+        },
+      }),
+    );
   });
 
-  assert.match(JSON.stringify(tree!.toJSON()), /Abrir visita de Gases da Amazônia/);
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Escolher Ambev Manaus" }).props.onPress());
+  assert.equal(tree!.root.findByProps({ accessibilityLabel: "Salvar agendamento" }).props.disabled, true);
+
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Selecionar técnico Marcos Lima" }).props.onPress());
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Selecionar técnico Carlos Silva" }).props.onPress());
+  assert.match(JSON.stringify(tree!.toJSON()), /Responsável/);
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Salvar agendamento" }).props.onPress());
+
+  assert.deepEqual(savedData?.employeeIds, ["emp-2", "emp-1"]);
 });
 
-test("AdminScheduleModal picks a real technician once the team list loads", async () => {
+test("AdminScheduleModal lets a technician be unselected and needs at least one", async () => {
+  let tree: ReturnType<typeof create>;
+  await act(async () => {
+    tree = create(
+      React.createElement(AdminScheduleModal, {
+        visible: true, employees: testEmployees, clients: sampleClients, onClose: () => undefined, onSave: () => undefined,
+      }),
+    );
+  });
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Escolher Ambev Manaus" }).props.onPress());
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Selecionar técnico Carlos Silva" }).props.onPress());
+  assert.equal(tree!.root.findByProps({ accessibilityLabel: "Salvar agendamento" }).props.disabled, false);
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Selecionar técnico Carlos Silva" }).props.onPress());
+  assert.equal(tree!.root.findByProps({ accessibilityLabel: "Salvar agendamento" }).props.disabled, true);
+});
+
+test("AdminScheduleModal forgets technicians that disappear from the list", async () => {
   let savedData: AdminScheduleDraft | undefined;
   const props = {
     visible: true,
@@ -161,14 +192,15 @@ test("AdminScheduleModal picks a real technician once the team list loads", asyn
   };
   let tree: ReturnType<typeof create>;
   await act(async () => {
-    tree = create(React.createElement(AdminScheduleModal, { ...props, employees: [] }));
+    tree = create(React.createElement(AdminScheduleModal, { ...props, employees: testEmployees }));
   });
-  await act(async () => {
-    tree!.update(React.createElement(AdminScheduleModal, { ...props, employees: testEmployees }));
-  });
-
   await act(async () => tree!.root.findByProps({ accessibilityLabel: "Escolher Ambev Manaus" }).props.onPress());
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Selecionar técnico Carlos Silva" }).props.onPress());
+  await act(async () => tree!.root.findByProps({ accessibilityLabel: "Selecionar técnico Marcos Lima" }).props.onPress());
+  await act(async () => {
+    tree!.update(React.createElement(AdminScheduleModal, { ...props, employees: [testEmployees[1]!] }));
+  });
   await act(async () => tree!.root.findByProps({ accessibilityLabel: "Salvar agendamento" }).props.onPress());
 
-  assert.equal(savedData?.employeeId, "emp-1");
+  assert.deepEqual(savedData?.employeeIds, ["emp-2"]);
 });

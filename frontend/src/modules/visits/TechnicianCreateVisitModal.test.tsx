@@ -62,3 +62,32 @@ test("technician create visit modal explains when no company is cached", async (
 
   assert.match(JSON.stringify(tree!.toJSON()), /Nenhuma empresa disponível/);
 });
+
+test("technician create visit modal schedules with separate date and time fields", async () => {
+  let saved: TechnicianVisitDraft | undefined;
+  const tree = await render((draft) => {
+    saved = draft;
+  });
+
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Escolher Gases da Amazônia" }).props.onPress());
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Data da visita" }).props.onPress());
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Escolher dia 15" }).props.onPress());
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Horário da visita" }).props.onChangeText("14:30"));
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Salvar visita do técnico" }).props.onPress());
+
+  assert.equal(saved?.scheduledFor, new Date(new Date().getFullYear(), new Date().getMonth(), 15, 14, 30).toISOString());
+});
+
+test("technician create visit modal rejects an invalid time", async () => {
+  let saved: TechnicianVisitDraft | undefined;
+  const tree = await render((draft) => {
+    saved = draft;
+  });
+
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Escolher Gases da Amazônia" }).props.onPress());
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Horário da visita" }).props.onChangeText("99:99"));
+  await act(async () => tree.root.findByProps({ accessibilityLabel: "Salvar visita do técnico" }).props.onPress());
+
+  assert.equal(saved, undefined);
+  assert.match(JSON.stringify(tree.toJSON()), /Data ou horário inválidos/);
+});

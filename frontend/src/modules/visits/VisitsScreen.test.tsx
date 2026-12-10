@@ -65,8 +65,8 @@ test("VisitsScreen allows viewing all visits across dates", () => {
     );
   });
 
-  // Tap "Ver todas" button
-  const allVisitsButton = tree!.root.findByProps({ accessibilityLabel: "Ver todas as visitas" });
+  // Seletor "Dia | Todas"
+  const allVisitsButton = tree!.root.findByProps({ accessibilityLabel: "Todas" });
   act(() => {
     allVisitsButton.props.onPress();
   });
@@ -74,7 +74,7 @@ test("VisitsScreen allows viewing all visits across dates", () => {
   const output = JSON.stringify(tree!.toJSON());
   assert.match(output, /Gases da Amazônia/);
   assert.match(output, /Coca-Cola FEMSA/);
-  assert.match(output, /Exibindo todas as visitas/);
+  assert.match(output, /Todas as visitas/);
 });
 
 test("VisitsScreen lets a technician open the create visit form", () => {
@@ -87,7 +87,7 @@ test("VisitsScreen lets a technician open the create visit form", () => {
     }));
   });
 
-  assert.match(JSON.stringify(tree!.toJSON()), /Adicionar visita/);
+  assert.match(JSON.stringify(tree!.toJSON()), /Nova visita/);
   const button = tree!.root.findByProps({ accessibilityLabel: "Adicionar nova visita" });
   act(() => button.props.onPress());
   assert.match(JSON.stringify(tree!.toJSON()), /Salvar visita do técnico/);
@@ -155,4 +155,28 @@ test("VisitsScreen warns about records the server refused", () => {
   });
 
   assert.match(JSON.stringify(tree!.toJSON()), /1 registro recusado pelo servidor/);
+});
+
+test("VisitsScreen shows a single banner per situation and keeps retry reachable", () => {
+  let synced = 0;
+  let tree: ReturnType<typeof create>;
+  act(() => {
+    tree = create(React.createElement(VisitsScreen, {
+      visits: mockVisits, onOpen: () => {}, pendingSyncCount: 1, rejectedSyncCount: 1, onSync: () => { synced++; },
+    }));
+  });
+  const output = JSON.stringify(tree!.toJSON());
+  assert.match(output, /1 registro aguardando envio/);
+  assert.match(output, /1 registro recusado pelo servidor/);
+  act(() => tree!.root.findByProps({ accessibilityLabel: "Sincronizar agora" }).props.onPress());
+  assert.equal(synced, 1);
+});
+
+test("VisitsScreen flags visits assigned to a team", () => {
+  const team = { ...mockVisits[0], employeeIds: ["e-1", "e-2", "e-3"] };
+  let tree: ReturnType<typeof create>;
+  act(() => {
+    tree = create(React.createElement(VisitsScreen, { initialDate: "2026-09-21", visits: [team], onOpen: () => {} }));
+  });
+  assert.match(JSON.stringify(tree!.toJSON()), /Equipe de 3/);
 });

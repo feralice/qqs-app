@@ -4,6 +4,7 @@ import type {
   EmployeeSummary,
   FinishVisitRequest,
   FinishVisitResponse,
+  RescheduleVisitRequest,
   StartVisitRequest,
   StartVisitResponse,
   VisitDetails,
@@ -16,6 +17,7 @@ export type VisitApi = {
   finishVisit(id: string, request: FinishVisitRequest): Promise<FinishVisitResponse>;
   listEmployees(): Promise<EmployeeSummary[]>;
   createVisit(request: CreateVisitRequest): Promise<CreateVisitResponse>;
+  rescheduleVisit(id: string, request: RescheduleVisitRequest): Promise<VisitDetails>;
 };
 
 import { getDefaultApiUrl } from "../auth/auth-api";
@@ -54,6 +56,9 @@ export function createVisitApi(
         method: "POST",
         body: JSON.stringify(body),
       });
+    },
+    rescheduleVisit(id, body) {
+      return request<VisitDetails>(`/visits/${id}/reschedule`, { method: "POST", body: JSON.stringify(body) });
     },
     finishVisit(id, body) {
       return request<FinishVisitResponse>(`/visits/${id}/finish`, {

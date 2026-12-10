@@ -5,9 +5,12 @@ import { Ionicons } from "@expo/vector-icons";
 import type { ClientSummary, VisitDetails } from "@qqs/contracts";
 
 import { VisitCard } from "./VisitCard";
+import { Banner, EmptyState } from "../../shared/ui/components/Feedback";
+import { SegmentedControl } from "../../shared/ui/components/SegmentedControl";
 import { WeekCalendarStrip } from "../../shared/ui/components/WeekCalendarStrip";
-import { styles } from "./VisitsScreen.styles";
+import { MAX_CONTENT_WIDTH, useLayout } from "../../shared/ui/layout/layout";
 import { theme } from "../../shared/ui/theme";
+import { styles } from "./VisitsScreen.styles";
 import { TechnicianCreateVisitModal, type TechnicianVisitDraft } from "./TechnicianCreateVisitModal";
 
 export type VisitsScreenProps = {
@@ -21,6 +24,8 @@ export type VisitsScreenProps = {
   onSync?: () => void;
 };
 
+type Scope = "day" | "all";
+
 export function VisitsScreen({
   visits: allVisits,
   onOpen,
@@ -31,19 +36,17 @@ export function VisitsScreen({
   rejectedSyncCount = 0,
   onSync,
 }: VisitsScreenProps) {
+  const { gutter } = useLayout();
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const todayStr = useMemo(() => new Date().toISOString().substring(0, 10), []);
 
   const [selectedDate, setSelectedDate] = useState<string>(() => {
     if (initialDate) return initialDate;
-    if (allVisits.some((v) => v.scheduledFor?.startsWith(todayStr))) {
-      return todayStr;
-    }
+    if (allVisits.some((v) => v.scheduledFor?.startsWith(todayStr))) return todayStr;
     const firstScheduled = allVisits.find((v) => v.scheduledFor)?.scheduledFor;
     return firstScheduled ? firstScheduled.substring(0, 10) : todayStr;
   });
-
-  const [filterByDate, setFilterByDate] = useState<boolean>(true);
+  const [scope, setScope] = useState<Scope>("day");
 
   const visitCountsByDate = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -56,131 +59,91 @@ export function VisitsScreen({
     return counts;
   }, [allVisits]);
 
-  const displayedVisits = useMemo(() => {
-    if (!filterByDate) return allVisits;
-    return allVisits.filter((v) => v.scheduledFor?.startsWith(selectedDate));
-  }, [allVisits, selectedDate, filterByDate]);
+  const displayedVisits = useMemo(
+    () => (scope === "all" ? allVisits : allVisits.filter((v) => v.scheduledFor?.startsWith(selectedDate))),
+    [allVisits, selectedDate, scope],
+  );
 
-  function handleSelectDate(date: string) {
-    setSelectedDate(date);
-    setFilterByDate(true);
-  }
+  const filterByDate = scope === "day";
+  const countLabel = `${displayedVisits.length} ${displayedVisits.length === 1 ? "visita" : "visitas"}`;
+
+  const header = (
+    <View style={styles.header}>
+      <View>
+        <Text accessibilityRole="header" style={styles.title}>Minhas visitas</Text>
+        <Text style={styles.subtitle}>Visitas e checklists do dia</Text>
+      </View>
+
+      {rejectedSyncCount > 0 && (
+        <Banner
+          tone="danger"
+          message={rejectedSyncCount === 1
+            ? "1 registro recusado pelo servidor. Procure o gestor para conferir a visita."
+            : `${rejectedSyncCount} registros recusados pelo servidor. Procure o gestor para conferir as visitas.`}
+        />
+      )}
+      {pendingSyncCount > 0 && (
+        <Banner
+          tone="info"
+          message={pendingSyncCount === 1 ? "1 registro aguardando envio" : `${pendingSyncCount} registros aguardando envio`}
+          actionLabel={onSync ? "Sincronizar agora" : undefined}
+          onAction={onSync}
+        />
+      )}
+
+      <WeekCalendarStrip
+        selectedDate={selectedDate}
+        onSelectDate={(date) => { setSelectedDate(date); setScope("day"); }}
+        visitCountsByDate={visitCountsByDate}
+        enableMonthView
+      />
+
+      <SegmentedControl<Scope>
+        accessibilityLabel="Período das visitas"
+        value={scope}
+        onChange={setScope}
+        options={[{ value: "day", label: "Dia" }, { value: "all", label: "Todas" }]}
+      />
+
+      <View style={styles.listHeader}>
+        <Text style={styles.listTitle}>
+          {filterByDate ? `Visitas de ${selectedDate.split("-").reverse().join("/")}` : "Todas as visitas"}
+        </Text>
+        <Text style={styles.listCount}>{countLabel}</Text>
+      </View>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerArea}>
-        <View>
-          <Text style={styles.title}>Minhas visitas</Text>
-          <Text style={styles.subtitle}>Visitas e checklists do dia</Text>
-        </View>
-        <View style={styles.countBadge}>
-          <Ionicons name="calendar" size={14} color={theme.colors.corporateBlue} />
-          <Text style={styles.countText}>{displayedVisits.length}</Text>
-        </View>
-      </View>
-
-      {pendingSyncCount > 0 && (
-        <View
-          style={{
-            alignItems: "center",
-            backgroundColor: theme.colors.lightBlue,
-            borderRadius: 10,
-            flexDirection: "row",
-            justifyContent: "space-between",
-            marginBottom: 10,
-            padding: 12,
-          }}
-        >
-          <Text style={{ color: theme.colors.darkGray, flex: 1 }}>
-            {pendingSyncCount === 1 ? "1 registro aguardando envio" : `${pendingSyncCount} registros aguardando envio`}
-          </Text>
-          {onSync && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Sincronizar agora" onPress={onSync}>
-              <Text style={{ color: theme.colors.corporateBlue, fontWeight: "700" }}>Sincronizar</Text>
-            </Pressable>
-          )}
-        </View>
-      )}
-
-      {rejectedSyncCount > 0 && (
-        <View style={{ backgroundColor: theme.colors.nearBlack, borderRadius: 10, marginBottom: 10, padding: 12 }}>
-          <Text style={{ color: theme.colors.white }}>
-            {rejectedSyncCount === 1
-              ? "1 registro recusado pelo servidor. Procure o gestor para conferir a visita."
-              : `${rejectedSyncCount} registros recusados pelo servidor. Procure o gestor para conferir as visitas.`}
-          </Text>
-        </View>
-      )}
+      <FlatList
+        contentContainerStyle={[styles.list, { maxWidth: MAX_CONTENT_WIDTH, paddingHorizontal: gutter }]}
+        data={displayedVisits}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={header}
+        ItemSeparatorComponent={Separator}
+        ListEmptyComponent={
+          <EmptyState
+            icon="clipboard-outline"
+            title={filterByDate ? "Nenhuma visita nesta data" : "Nenhuma visita atribuída"}
+            description={filterByDate
+              ? "Não há atendimentos agendados para este dia. Escolha outra data no calendário ou toque em Todas."
+              : "Quando uma empresa for atribuída a você, ela aparecerá nesta lista."}
+          />
+        }
+        renderItem={({ item }) => <VisitCard visit={item} onPress={() => onOpen(item.id)} />}
+      />
 
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Adicionar nova visita"
         onPress={() => setCreateModalOpen(true)}
-        style={{ backgroundColor: theme.colors.corporateBlue, borderRadius: 10, marginBottom: 10, padding: 12 }}
+        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
       >
-        <Text style={{ color: theme.colors.white, fontWeight: "700", textAlign: "center" }}>+ Adicionar visita</Text>
+        <Ionicons name="add" size={22} color={theme.colors.white} />
+        <Text style={styles.fabText}>Nova visita</Text>
       </Pressable>
 
-      {/* Week Calendar Strip */}
-      <WeekCalendarStrip
-        selectedDate={selectedDate}
-        onSelectDate={handleSelectDate}
-        visitCountsByDate={visitCountsByDate}
-        enableMonthView
-      />
-
-      <View style={styles.filterBar}>
-        <Text style={styles.filterLabel}>
-          {filterByDate
-            ? `Visitas de ${selectedDate.split("-").reverse().join("/")}`
-            : "Exibindo todas as visitas"}
-        </Text>
-        {filterByDate ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ver todas as visitas"
-            onPress={() => setFilterByDate(false)}
-            style={styles.allVisitsButton}
-          >
-            <Text style={styles.allVisitsText}>Ver todas</Text>
-          </Pressable>
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Filtrar por data selecionada"
-            onPress={() => setFilterByDate(true)}
-            style={styles.allVisitsButton}
-          >
-            <Text style={styles.allVisitsText}>Filtrar por dia</Text>
-          </Pressable>
-        )}
-      </View>
-
-      <FlatList
-        contentContainerStyle={styles.list}
-        data={displayedVisits}
-        keyExtractor={(item) => item.id}
-        ListEmptyComponent={
-          <View style={styles.emptyWrap}>
-            <View style={styles.emptyIconCircle}>
-              <Ionicons name="clipboard-outline" size={32} color={theme.colors.corporateBlue} />
-            </View>
-            <Text style={styles.emptyTitle}>
-              {filterByDate
-                ? "Nenhuma visita nesta data"
-                : "Nenhuma visita atribuída"}
-            </Text>
-            <Text style={styles.emptyBody}>
-              {filterByDate
-                ? "Não há atendimentos agendados para este dia. Selecione outra data no calendário acima."
-                : "Quando uma empresa for atribuída a você, ela aparecerá nesta lista."}
-            </Text>
-          </View>
-        }
-        renderItem={({ item }) => (
-          <VisitCard visit={item} onPress={() => onOpen(item.id)} />
-        )}
-      />
       <TechnicianCreateVisitModal
         visible={createModalOpen}
         clients={clients}
@@ -191,4 +154,8 @@ export function VisitsScreen({
       />
     </View>
   );
+}
+
+function Separator() {
+  return <View style={styles.separator} />;
 }

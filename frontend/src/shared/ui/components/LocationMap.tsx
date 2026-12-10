@@ -84,7 +84,7 @@ L.marker(point).addTo(map).bindPopup(${JSON.stringify(clientName ?? "Local da vi
         </View>
 
         <View style={styles.coordsBadge}>
-          <Ionicons name="navigate-outline" size={13} color={theme.colors.corporateBlue} />
+          <Ionicons name="navigate-outline" size={13} color={theme.colors.primary} />
           <Text style={styles.coordsText}>
             {latitude.toFixed(5)}, {longitude.toFixed(5)}
           </Text>
@@ -137,7 +137,7 @@ L.marker(point).addTo(map).bindPopup(${JSON.stringify(clientName ?? "Local da vi
 
       {address && (
         <View style={styles.addressRow}>
-          <Ionicons name="business-outline" size={15} color={theme.colors.darkGray} />
+          <Ionicons name="business-outline" size={15} color={theme.colors.text} />
           <Text style={styles.addressText} numberOfLines={2}>
             {address}
           </Text>
@@ -146,7 +146,7 @@ L.marker(point).addTo(map).bindPopup(${JSON.stringify(clientName ?? "Local da vi
 
       {departureTime && (
         <View style={styles.departureCard}>
-          <Ionicons name="log-out-outline" size={18} color="#DC2626" />
+          <Ionicons name="log-out-outline" size={18} color={theme.colors.danger} />
           <View style={{ flex: 1 }}>
             <Text style={styles.departureText}>
               Saída registrada às {formattedDepartureTime ?? departureTime}
@@ -169,7 +169,7 @@ L.marker(point).addTo(map).bindPopup(${JSON.stringify(clientName ?? "Local da vi
           <Ionicons
             name={mapType === "m" ? "earth-outline" : "map-outline"}
             size={14}
-            color={theme.colors.nearBlack}
+            color={theme.colors.text}
           />
           <Text style={styles.toggleText}>
             {mapType === "m" ? "Modo Satélite" : "Modo Mapa"}
@@ -182,7 +182,7 @@ L.marker(point).addTo(map).bindPopup(${JSON.stringify(clientName ?? "Local da vi
           style={styles.externalLink}
         >
           <Text style={styles.externalText}>Abrir no app do Maps</Text>
-          <Ionicons name="open-outline" size={13} color={theme.colors.corporateBlue} />
+          <Ionicons name="open-outline" size={13} color={theme.colors.primary} />
         </Pressable>
       </View>
     </View>

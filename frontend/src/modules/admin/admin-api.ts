@@ -14,7 +14,6 @@ export type AdminHistoryItem = {
 export type AdminApi = {
   getDashboard(date: string): Promise<AdminDashboardSummary>;
   getHistory(filters: { from: string; to: string; employeeId?: string; status?: string; clientId?: string }): Promise<{ items: AdminHistoryItem[]; total: number }>;
-  rescheduleVisit(visitId: string, scheduledFor: string, operationId: string): Promise<void>;
   reassignVisit(visitId: string, employeeId: string, operationId: string): Promise<void>;
 };
 
@@ -39,9 +38,6 @@ export function createAdminApi(accessToken?: string, fetcher: typeof fetch = fet
         ),
       ).toString();
       return request<{ items: AdminHistoryItem[]; total: number }>(`/admin/history?${query}`);
-    },
-    async rescheduleVisit(visitId, scheduledFor, operationId) {
-      await request(`/admin/visits/${visitId}/reschedule`, { method: "POST", body: JSON.stringify({ scheduledFor, operationId }) });
     },
     async reassignVisit(visitId, employeeId, operationId) {
       await request(`/admin/visits/${visitId}/reassign`, { method: "POST", body: JSON.stringify({ employeeId, operationId }) });

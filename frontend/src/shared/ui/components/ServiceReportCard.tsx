@@ -20,7 +20,7 @@ export function ServiceReportCard({
     <View style={styles.card}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <Ionicons name="document-text" size={18} color={theme.colors.corporateBlue} />
+          <Ionicons name="document-text" size={18} color={theme.colors.primary} />
           <Text style={styles.title}>Relatório do Serviço</Text>
         </View>
       </View>
@@ -35,7 +35,7 @@ export function ServiceReportCard({
         numberOfLines={4}
         onChangeText={onChangeText}
         placeholder="Ex.: Realizada limpeza química preventiva na Torre 1, medição de pH = 7.4 e dosagem de biocida..."
-        placeholderTextColor="#94A3B8"
+        placeholderTextColor={theme.colors.textSubtle}
         style={[styles.input, !editable && styles.inputDisabled]}
         value={value}
       />

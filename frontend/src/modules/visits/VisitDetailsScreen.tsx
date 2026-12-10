@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { EmployeeSummary, VisitDetails, VisitPhoto } from "@qqs/contracts";
 
 import type { LocationProvider } from "../location/location-provider";
@@ -17,11 +17,17 @@ import { StaffPicker } from "../../shared/ui/components/StaffPicker";
 import { ServiceReportCard } from "../../shared/ui/components/ServiceReportCard";
 import { PhotoEvidencePicker } from "../../shared/ui/components/PhotoEvidencePicker";
 import { Button } from "../../shared/ui/components/Button";
+import { Badge } from "../../shared/ui/components/Badge";
+import { Card, Section } from "../../shared/ui/components/Card";
+import { Banner } from "../../shared/ui/components/Feedback";
+import { RescheduleSheet } from "./RescheduleSheet";
+import { createLocalId } from "../sync/local-id";
+import { Screen } from "../../shared/ui/layout/Screen";
 import { styles } from "./VisitDetailsScreen.styles";
 
 export type VisitDetailsScreenProps = {
   visit: VisitDetails;
-  api: SyncApi & Partial<Pick<VisitApi, "listEmployees">>;
+  api: SyncApi & Partial<Pick<VisitApi, "listEmployees" | "rescheduleVisit">>;
   locationProvider: LocationProvider;
   employeeId?: string;
   queue?: SyncQueue;
@@ -41,6 +47,7 @@ export function VisitDetailsScreen({
   const [current, setCurrent] = useState(visit);
   const [message, setMessage] = useState<string>();
   const [loading, setLoading] = useState(false);
+  const [rescheduling, setRescheduling] = useState(false);
   const [pendingArrival, setPendingArrival] = useState<ArrivalEvaluation>();
   // Estado do React só muda no próximo render; a trava precisa valer já no segundo toque.
   const busy = useRef(false);
@@ -152,6 +159,14 @@ export function VisitDetailsScreen({
     setLoading(false);
   }
 
+  async function handleReschedule({ scheduledFor, reason }: { scheduledFor: string; reason: string }) {
+    if (!api.rescheduleVisit) throw new Error("reschedule unavailable");
+    const updated = await api.rescheduleVisit(current.id, { operationId: createLocalId(), scheduledFor, reason });
+    await store.set(updated);
+    setCurrent((previous) => ({ ...previous, scheduledFor: updated.scheduledFor }));
+    setMessage("Visita reagendada. O administrador já pode ver a nova data.");
+  }
+
   function handleToggleStaff(id: string) {
     setSelectedStaffIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
@@ -177,26 +192,32 @@ export function VisitDetailsScreen({
   const isCompleted = current.status === "completed";
   const isAssigned = current.status === "assigned";
 
-  return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>{current.clientName}</Text>
-      {current.clientAddress && <Text style={styles.address}>{current.clientAddress}</Text>}
+  const footer = (isAssigned && !pendingArrival) || isInProgress ? (
+    <Button
+      label={isAssigned ? "Registrar chegada" : "Marcar Saída"}
+      icon={isAssigned ? "location-outline" : "log-out-outline"}
+      variant={isAssigned ? "primary" : "danger"}
+      loading={loading}
+      onPress={isAssigned ? handleStart : handleFinish}
+    />
+  ) : undefined;
 
-      <View
-        style={[
-          styles.badge,
-          isInProgress && styles.badgeInProgress,
-          isCompleted && styles.badgeCompleted,
-        ]}
-      >
-        <Text style={styles.badgeText}>
-          {isCompleted
-            ? "Atendimento Concluído"
-            : isInProgress
-              ? "Em andamento"
-              : "Aguardando chegada"}
-        </Text>
+  const statusLabel = isCompleted ? "Atendimento Concluído" : isInProgress ? "Em andamento" : "Aguardando chegada";
+
+  return (
+    <Screen scroll keyboard footer={footer}>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.title}>{current.clientName}</Text>
+        {current.clientAddress && <Text style={styles.address}>{current.clientAddress}</Text>}
+        <View style={styles.badges}>
+          <Badge label={statusLabel} variant={isCompleted ? "success" : isInProgress ? "accent" : "neutral"} />
+          {(current.employeeIds?.length ?? 0) > 1 && <Badge label={`Equipe de ${current.employeeIds?.length}`} variant="accent" iconName="people-outline" />}
+        </View>
       </View>
+
+      {isAssigned && api.rescheduleVisit && (
+        <Button label="Reagendar" accessibilityLabel="Reagendar visita" icon="calendar-outline" variant="secondary" onPress={() => setRescheduling(true)} />
+      )}
 
       {(isInProgress || isCompleted) && (
         <VisitTimer
@@ -206,7 +227,6 @@ export function VisitDetailsScreen({
         />
       )}
 
-      {/* Mapa do Google Maps com Live Preview e Check-in ou Registros de Chegada/Saída */}
       {isAssigned ? (
         <LocationMap
           latitude={liveLocation.latitude}
@@ -240,26 +260,26 @@ export function VisitDetailsScreen({
       )}
 
       {current.arrival?.outsideRadius && (
-        <Text style={styles.message}>
-          Chegada fora do raio{current.arrival.justification ? `: ${current.arrival.justification}` : ""}
-        </Text>
+        <Banner
+          tone="warning"
+          message={`Chegada fora do raio${current.arrival.justification ? `: ${current.arrival.justification}` : ""}`}
+        />
       )}
 
-      {/* Sistemas vistoriados */}
-      <Text style={styles.section}>Sistemas para vistoria</Text>
-      <View style={styles.systemsCard}>
-        {current.systems.map((system, index) => (
-          <View
-            key={system.id}
-            style={[styles.systemRow, index === current.systems.length - 1 && styles.systemRowLast]}
-          >
-            <View style={[styles.systemDot, isCompleted && styles.systemDotCompleted]} />
-            <Text style={styles.system}>{system.name}</Text>
-          </View>
-        ))}
-      </View>
+      <Section title="Sistemas para vistoria">
+        <Card>
+          {current.systems.map((system, index) => (
+            <View
+              key={system.id}
+              style={[styles.systemRow, index === current.systems.length - 1 && styles.systemRowLast]}
+            >
+              <View style={[styles.systemDot, isCompleted && styles.systemDotCompleted]} />
+              <Text style={styles.system}>{system.name}</Text>
+            </View>
+          ))}
+        </Card>
+      </Section>
 
-      {/* Card da Equipe Presente */}
       <StaffPicker
         employees={employees}
         selectedIds={selectedStaffIds}
@@ -267,14 +287,12 @@ export function VisitDetailsScreen({
         editable={!isCompleted}
       />
 
-      {/* Card do Relatório do Serviço */}
       <ServiceReportCard
         value={description}
         onChangeText={setDescription}
         editable={!isCompleted}
       />
 
-      {/* Card de Fotos e Evidências */}
       <PhotoEvidencePicker
         photos={photos}
         onAddPhoto={handleAddPhoto}
@@ -283,26 +301,14 @@ export function VisitDetailsScreen({
         editable={!isCompleted}
       />
 
-      {/* Ações de início ou encerramento */}
-      {isAssigned && !pendingArrival && (
-        <Button
-          label="Registrar chegada"
-          loading={loading}
-          onPress={handleStart}
-          style={styles.arrivalButton}
-        />
-      )}
+      {message && <Banner tone="success" message={message} />}
 
-      {isInProgress && (
-        <Button
-          label="Marcar Saída"
-          loading={loading}
-          onPress={handleFinish}
-          style={styles.finishButton}
-        />
-      )}
-
-      {message && <Text style={styles.message}>{message}</Text>}
-    </ScrollView>
+      <RescheduleSheet
+        visible={rescheduling}
+        currentDate={current.scheduledFor}
+        onClose={() => setRescheduling(false)}
+        onConfirm={handleReschedule}
+      />
+    </Screen>
   );
 }

@@ -9,8 +9,8 @@ export function StatCard({
   value,
   subtitle,
   iconName,
-  accentColor = theme.colors.corporateBlue,
-  trend,
+  accentColor = theme.colors.primary,
+  loading = false,
   style,
 }: {
   title: string;
@@ -18,26 +18,21 @@ export function StatCard({
   subtitle?: string;
   iconName: keyof typeof Ionicons.glyphMap;
   accentColor?: string;
-  trend?: string;
+  loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={[styles.card, style]}>
+    <View accessible accessibilityLabel={`${title}: ${loading ? "carregando" : value}`} style={[styles.card, style]}>
       <View style={styles.topRow}>
-        <View style={[styles.iconCircle, { backgroundColor: `${accentColor}15` }]}>
-          <Ionicons name={iconName} size={20} color={accentColor} />
-        </View>
-        {trend && (
-          <View style={styles.trendBadge}>
-            <Ionicons name="trending-up" size={12} color="#27AE60" />
-            <Text style={styles.trendText}>{trend}</Text>
-          </View>
-        )}
+        <Text numberOfLines={1} style={styles.title}>{title}</Text>
+        <Ionicons name={iconName} size={theme.size.iconSm} color={accentColor} />
       </View>
-
-      <Text style={styles.value}>{value}</Text>
-      <Text style={styles.title}>{title}</Text>
-      {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+      {loading ? (
+        <View testID="stat-placeholder" style={styles.placeholder} />
+      ) : (
+        <Text maxFontSizeMultiplier={1.3} style={[styles.value, { color: accentColor }]}>{value}</Text>
+      )}
+      {subtitle && <Text numberOfLines={1} style={styles.subtitle}>{subtitle}</Text>}
     </View>
   );
 }

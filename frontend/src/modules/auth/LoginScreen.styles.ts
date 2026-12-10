@@ -1,58 +1,36 @@
 import { StyleSheet } from "react-native";
+
 import { theme } from "../../shared/ui/theme";
 
 export const styles = StyleSheet.create({
-  screen: {
-    backgroundColor: "#F0F7FD",
-    flexGrow: 1,
-    justifyContent: "center",
-    padding: theme.spacing.lg,
-  },
-  logoWrap: {
+  fill: { backgroundColor: theme.colors.background, flex: 1 },
+  scroll: { flexGrow: 1, paddingBottom: theme.spacing.xxl },
+  hero: {
     alignItems: "center",
-    marginBottom: theme.spacing.lg * 1.5,
+    backgroundColor: theme.colors.primaryDark,
+    overflow: "hidden",
+    paddingBottom: 72,
   },
-  brand: {
-    color: theme.colors.corporateBlue,
-    fontSize: 34,
-    fontWeight: "800",
-    letterSpacing: -0.5,
+  heroInner: { gap: theme.spacing.sm, width: "100%" },
+  heroTitle: {
+    color: theme.colors.white,
+    fontFamily: theme.fonts.display,
+    fontSize: theme.font.display,
+    marginTop: theme.spacing.xl,
   },
-  tagline: {
-    color: "#555E68",
-    fontSize: 15,
-    fontWeight: "500",
-    marginTop: 4,
-  },
+  heroSubtitle: { color: theme.colors.onPrimaryMuted, fontFamily: theme.fonts.regular, fontSize: theme.font.md, lineHeight: 20 },
+  cardWrap: { alignSelf: "center", gap: theme.spacing.lg, marginTop: -48, width: "100%" },
   card: {
-    backgroundColor: theme.colors.white,
-    borderColor: "#E1EEF8",
-    borderRadius: 24,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.xl,
     borderWidth: 1,
-    padding: theme.spacing.lg * 1.2,
-    shadowColor: "#0876C9",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 4,
+    gap: theme.spacing.lg,
+    padding: theme.spacing.xl,
+    ...theme.shadow.card,
   },
-  title: {
-    color: theme.colors.darkGray,
-    fontSize: 22,
-    fontWeight: "800",
-    marginBottom: theme.spacing.md,
-  },
-  error: {
-    backgroundColor: "#FDEDEC",
-    borderColor: "#FADBD8",
-    borderRadius: 12,
-    borderWidth: 1,
-    color: "#C0392B",
-    fontSize: 14,
-    fontWeight: "600",
-    marginBottom: theme.spacing.md,
-    padding: theme.spacing.sm + 4,
-    textAlign: "center",
-  },
-  submitButton: { marginTop: theme.spacing.sm },
+  footer: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.xs, justifyContent: "center" },
+  footerText: { color: theme.colors.textMuted, fontFamily: theme.fonts.regular, fontSize: theme.font.md },
+  footerLink: { justifyContent: "center", minHeight: 44, paddingHorizontal: theme.spacing.xs },
+  footerLinkText: { color: theme.colors.primary, fontFamily: theme.fonts.semibold, fontSize: theme.font.md },
 });

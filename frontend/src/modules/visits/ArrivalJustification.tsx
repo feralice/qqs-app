@@ -23,20 +23,20 @@ export function ArrivalJustification({
     <View
       style={{
         backgroundColor: theme.colors.white,
-        borderColor: theme.colors.corporateBlue,
+        borderColor: theme.colors.primary,
         borderRadius: theme.radius.md,
         borderWidth: 2,
         gap: theme.spacing.sm,
-        marginVertical: theme.spacing.md,
-        padding: theme.spacing.md,
+        marginVertical: theme.spacing.lg,
+        padding: theme.spacing.lg,
       }}
     >
-      <Text style={{ color: theme.colors.darkGray, fontSize: 16, fontWeight: "700" }}>
+      <Text style={{ color: theme.colors.text, fontSize: theme.font.lg, fontWeight: "700" }}>
         {distanceMeters === undefined
           ? "Localização indisponível"
           : `Você está a ${distanceMeters} m da empresa (raio de ${radiusMeters} m)`}
       </Text>
-      <Text style={{ color: theme.colors.darkGray }}>
+      <Text style={{ color: theme.colors.text }}>
         Explique o motivo para registrar a chegada. A visita ficará marcada para conferência do gestor.
       </Text>
       <TextInput
@@ -46,12 +46,12 @@ export function ArrivalJustification({
         value={text}
         onChangeText={setText}
         style={{
-          borderColor: theme.colors.lightBlue,
+          borderColor: theme.colors.primarySoft,
           borderRadius: theme.radius.md,
           borderWidth: 1,
-          color: theme.colors.darkGray,
+          color: theme.colors.text,
           minHeight: 72,
-          padding: 12,
+          padding: theme.spacing.md,
         }}
       />
       <Pressable
@@ -60,15 +60,15 @@ export function ArrivalJustification({
         disabled={!canConfirm}
         onPress={() => onConfirm(text.trim())}
         style={{
-          backgroundColor: canConfirm ? theme.colors.corporateBlue : theme.colors.lightBlue,
+          backgroundColor: canConfirm ? theme.colors.primary : theme.colors.primarySoft,
           borderRadius: theme.radius.md,
-          padding: 14,
+          padding: theme.spacing.md,
         }}
       >
         <Text style={{ color: theme.colors.white, fontWeight: "700", textAlign: "center" }}>Confirmar chegada</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Cancelar justificativa" onPress={onCancel}>
-        <Text style={{ color: theme.colors.darkGray, textAlign: "center" }}>Cancelar</Text>
+        <Text style={{ color: theme.colors.text, textAlign: "center" }}>Cancelar</Text>
       </Pressable>
     </View>
   );

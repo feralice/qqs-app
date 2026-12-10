@@ -88,7 +88,7 @@ export function WeekCalendarStrip({
       <View style={styles.header}>
         <View>
           <Text style={styles.monthTitle}>{monthTitle}</Text>
-          {viewMode === "month" && <Text style={{ color: theme.colors.darkGray, fontSize: 11 }}>Visão mensal</Text>}
+          {viewMode === "month" && <Text style={styles.monthNote}>Visão mensal</Text>}
         </View>
         <View style={styles.navRow}>
           <Pressable
@@ -97,7 +97,7 @@ export function WeekCalendarStrip({
             onPress={viewMode === "month" ? handlePrevMonth : handlePrevWeek}
             style={styles.navButton}
           >
-            <Ionicons name="chevron-back" size={16} color={theme.colors.nearBlack} />
+            <Ionicons name="chevron-back" size={16} color={theme.colors.text} />
           </Pressable>
           <Pressable
             accessibilityLabel="Ver mês"
@@ -121,7 +121,7 @@ export function WeekCalendarStrip({
             onPress={viewMode === "month" ? handleNextMonth : handleNextWeek}
             style={styles.navButton}
           >
-            <Ionicons name="chevron-forward" size={16} color={theme.colors.nearBlack} />
+            <Ionicons name="chevron-forward" size={16} color={theme.colors.text} />
           </Pressable>
         </View>
       </View>
@@ -161,7 +161,7 @@ export function WeekCalendarStrip({
             </Pressable>
           );
         })}
-      </View> : <View style={{ flexDirection: "row", flexWrap: "wrap", padding: 6 }}>
+      </View> : <View style={styles.monthGrid}>
         {Array.from({ length: new Date(referenceDate.getFullYear(), referenceDate.getMonth() + 1, 0).getDate() }, (_, index) => {
           const date = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), index + 1);
           const dateStr = formatIsoDate(date);
@@ -173,10 +173,10 @@ export function WeekCalendarStrip({
               accessibilityRole="button"
               accessibilityLabel={`Dia ${date.getDate()}`}
               onPress={() => onSelectDate(dateStr)}
-              style={{ alignItems: "center", borderRadius: 8, minWidth: "14.28%", paddingVertical: 8, backgroundColor: isSelected ? theme.colors.corporateBlue : "transparent" }}
+              style={[styles.monthDay, isSelected && styles.monthDaySelected]}
             >
-              <Text style={{ color: isSelected ? theme.colors.white : theme.colors.nearBlack, fontWeight: "600" }}>{date.getDate()}</Text>
-              {count > 0 && <Text style={{ color: isSelected ? theme.colors.white : theme.colors.corporateBlue, fontSize: 10 }}>{count}</Text>}
+              <Text style={[styles.monthDayText, isSelected && styles.monthDayTextSelected]}>{date.getDate()}</Text>
+              {count > 0 && <Text style={[styles.monthCount, isSelected && styles.monthCountSelected]}>{count}</Text>}
             </Pressable>
           );
         })}
