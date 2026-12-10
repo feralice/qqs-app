@@ -6,7 +6,7 @@ export const styles = StyleSheet.create({
   mark: { alignItems: "center", backgroundColor: theme.colors.white, justifyContent: "center" },
   row: { alignItems: "center", flexDirection: "row", flexShrink: 1, gap: theme.spacing.md },
   copy: { flexShrink: 1 },
-  name: { color: theme.colors.white, fontFamily: theme.fonts.display, fontSize: theme.font.xl, letterSpacing: 1 },
+  name: { color: theme.colors.white, fontFamily: theme.fonts.brand, fontSize: theme.font.xl, letterSpacing: 0.5 },
   subtitle: { color: theme.colors.onPrimaryMuted, fontFamily: theme.fonts.regular, fontSize: theme.font.sm },
   decoration: { ...StyleSheet.absoluteFill, overflow: "hidden" },
   bubble: { borderRadius: theme.radius.pill, position: "absolute" },

@@ -30,6 +30,10 @@ const secureStoreMockPath = path.resolve(__dirname, "mock-secure-store.cjs");
 const sqliteKvMockPath = path.resolve(__dirname, "mock-sqlite-kv.cjs");
 const safeAreaMockPath = path.resolve(__dirname, "mock-safe-area.cjs");
 
+require.extensions[".png"] = (module) => {
+  module.exports = 1;
+};
+
 Module._resolveFilename = function(req, ...args) {
   if (req === "react-native") return orig.call(this, "react-native-web", ...args);
   if (req === "@expo/vector-icons" || req.startsWith("@expo/vector-icons/")) {

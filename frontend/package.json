@@ -14,6 +14,7 @@
     "test": "node -r ./setup-tests.cjs --test --import tsx 'src/**/*.test.ts' 'src/**/*.test.tsx'"
   },
   "dependencies": {
+    "@expo-google-fonts/baskervville": "^0.4.1",
     "@expo-google-fonts/manrope": "^0.4.2",
     "@expo/vector-icons": "^15.0.2",
     "@qqs/contracts": "0.1.0",

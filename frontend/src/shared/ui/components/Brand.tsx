@@ -1,13 +1,12 @@
-import { Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Image, Text, View } from "react-native";
 
-import { theme } from "../theme";
+import logoMark from "../../../../assets/brand/logo-mark-small.png";
 import { styles } from "./Brand.styles";
 
-export function BrandMark({ size = 40 }: { size?: number }) {
+export function BrandMark({ size = 44 }: { size?: number }) {
   return (
     <View style={[styles.mark, { width: size, height: size, borderRadius: size * 0.3 }]}>
-      <Ionicons name="water" size={size * 0.55} color={theme.colors.primary} />
+      <Image accessibilityLabel="Logo Quimi Quality" source={logoMark} resizeMode="contain" style={{ width: size * 0.78, height: size * 0.78 }} />
     </View>
   );
 }
@@ -17,7 +16,7 @@ export function BrandTitle({ subtitle = "Visitas técnicas" }: { subtitle?: stri
     <View style={styles.row}>
       <BrandMark />
       <View style={styles.copy}>
-        <Text style={styles.name}>QQS</Text>
+        <Text numberOfLines={1} style={styles.name}>QUIMI QUALITY</Text>
         <Text numberOfLines={1} style={styles.subtitle}>{subtitle}</Text>
       </View>
     </View>
