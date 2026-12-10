@@ -100,4 +100,4 @@ O CI repete essas verificações em pushes e pull requests. O relatório textual
 
 As decisões de arquitetura estão em [docs/adr](docs/adr/README.md), incluindo limites da idempotência e a fonte única de schemas HTTP/OpenAPI. O [documento de arquitetura](docs/arquitetura/ARQ-001-qqs-app.md) descreve os componentes e o que ainda está planejado.
 
-Leia [CONTRIBUTING.md](CONTRIBUTING.md) para o fluxo de alterações. Para ferramentas de IA, [CLAUDE.md](CLAUDE.md) reúne as regras do projeto, também referenciadas por [AGENTS.md](AGENTS.md).
+Para ferramentas de IA, [CLAUDE.md](CLAUDE.md) reúne as regras do projeto, também referenciadas por [AGENTS.md](AGENTS.md).
