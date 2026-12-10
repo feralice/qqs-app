@@ -1,5 +1,3 @@
-// Erros de aplicação carregam uma categoria, não um status HTTP: a camada de
-// apresentação decide o código (ver shared/http/error-handler.ts).
 export type ErrorKind =
   | "validation"
   | "unauthorized"

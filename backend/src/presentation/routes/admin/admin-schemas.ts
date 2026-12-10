@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AdminDashboardSummary } from "@qqs/contracts";
 
-import { EmployeeSummarySchema, isoDate, isoDateTime, operationId } from "../../http/schemas.js";
+import { EmployeeSummarySchema, isoDate, operationId } from "../../http/schemas.js";
 import { VisitDetailsSchema } from "../visits/visit-schemas.js";
 
 export const DashboardQuery = z.object({

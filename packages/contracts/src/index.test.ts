@@ -2,15 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import type {
-  ArrivalLocation,
   CreateVisitRequest,
   EmployeeSummary,
   FinishVisitRequest,
-  StartVisitRequest,
   VisitDeparture,
   VisitDetails,
   VisitPhoto,
-  VisitSummary,
 } from "./index.js";
 
 test("visit contracts describe summaries, details, arrival, departure, photos and attendants", () => {

@@ -2,7 +2,6 @@ import { sql } from "drizzle-orm";
 
 import { openDatabase, type Database } from "./database.js";
 
-// PGlite leva ~1,5 s para subir; um banco por processo de teste, zerado a cada chamada.
 let shared: Promise<Database> | undefined;
 
 export async function createTestDatabase(): Promise<Database> {

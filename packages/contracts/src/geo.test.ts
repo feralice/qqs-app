@@ -9,7 +9,6 @@ test("distanceMeters is zero for the same point", () => {
 });
 
 test("distanceMeters matches a known Manaus distance", () => {
-  // Teatro Amazonas até a Ponta Negra, referência calculada fora do projeto.
   const distance = distanceMeters(
     { latitude: -3.1303, longitude: -60.0234 },
     { latitude: -3.0662, longitude: -60.1033 },

@@ -1,8 +1,6 @@
 import { z } from "zod";
 import type { AddClientSystemRequest, ClientSummary, CreateClientRequest, UpdateClientRequest } from "@qqs/contracts";
 
-// Só formato aqui. Regras de negócio (dígito do CNPJ, faixa de coordenadas, raio
-// positivo) ficam no caso de uso, para não existirem em dois lugares.
 export const ClientSystemBody = z.object({
   name: z.string().describe('Identificador da unidade, ex.: "Torre 1".'),
   type: z.string().describe('Tipo do sistema, ex.: "torre", "caldeira".'),

@@ -12,7 +12,6 @@ function hashes() {
   return passwordHashes;
 }
 
-// Contas e dados de teste do MVP; o servidor só chama isto fora de produção.
 export async function seedDevelopmentData(db: Database): Promise<void> {
   const { admin, technician } = await hashes();
 

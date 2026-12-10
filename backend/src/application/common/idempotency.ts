@@ -1,7 +1,5 @@
 import type { OperationId } from "@qqs/contracts";
 
-// RF-044: o aparelho reenvia a mesma operação até receber resposta; o resultado
-// da primeira execução é devolvido nas seguintes, sem aplicar de novo.
 export type IdempotencyStore = {
   find<T>(operationId: OperationId): Promise<T | undefined>;
   save<T>(operationId: OperationId, action: string, result: T): Promise<T>;

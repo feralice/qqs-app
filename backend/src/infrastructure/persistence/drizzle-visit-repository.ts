@@ -30,7 +30,6 @@ export class DrizzleVisitRepository implements VisitRepository {
     return this.select(or(eq(visits.employeeId, filter.employeeId), inArray(visits.id, onTeam)));
   }
 
-  // Nome, endereço, coordenadas e sistemas pertencem à empresa; só as colunas da visita são gravadas.
   async save(visit: Visit): Promise<Visit> {
     const row = {
       id: visit.id,
@@ -54,7 +53,7 @@ export class DrizzleVisitRepository implements VisitRepository {
       finishedAt: toDate(visit.finishedAt),
       lastFinishOperationId: visit.lastFinishOperationId ?? null,
     };
-    const { id, ...fields } = row;
+    const { id: _id, ...fields } = row;
     const team = assignedEmployeeIds(visit).map((employeeId, position) => ({ visitId: visit.id, employeeId, position }));
     await this.db.transaction(async (tx) => {
       await tx

@@ -3,7 +3,6 @@ import type { OperationId, UserId, VisitId } from "@qqs/contracts";
 import { assignedEmployeeIds, type Visit } from "../domain/visits/visit.js";
 import type { VisitRepository } from "../application/visits/ports.js";
 
-// Fake para testes de caso de uso; a aplicação usa DrizzleVisitRepository.
 export class InMemoryVisitRepository implements VisitRepository {
   private readonly visits = new Map<string, Visit>();
 

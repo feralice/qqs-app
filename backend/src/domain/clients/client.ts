@@ -28,7 +28,6 @@ function inRange(value: unknown, min: number, max: number): boolean {
   return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 }
 
-// Invariantes de uma empresa válida (RF-005): devolve o registro normalizado.
 export function validateClientRecord(record: ClientRecord): ClientRecord {
   const name = typeof record.name === "string" ? record.name.trim() : "";
   const address = typeof record.address === "string" ? record.address.trim() : "";
@@ -63,7 +62,6 @@ export function validateClientSystem(input: AddClientSystemRequest): AddClientSy
   return { name, type };
 }
 
-// RF-008: cada unidade tem identificador único dentro da empresa.
 export function assertUniqueSystemNames(names: string[]): void {
   const seen = new Set<string>();
   for (const name of names) {

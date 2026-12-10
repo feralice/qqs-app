@@ -54,7 +54,6 @@ export async function createEmployee(
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
-// Cadastro público só cria conta de técnico.
 export async function register(
   deps: {
     users: UserRepository;

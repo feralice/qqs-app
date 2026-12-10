@@ -35,10 +35,8 @@ export function distanceMeters(a: GeoPoint, b: GeoPoint): number {
   return Math.round(2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(h)));
 }
 
-// Desde julho de 2026 a Receita emite CNPJ alfanumérico (IN RFB 2.229/2024): letras nas 12
-// primeiras posições valem código ASCII menos 48; os dois dígitos verificadores seguem numéricos.
 export function normalizeCnpj(value: string): string {
-  return value.replace(/[.\/\-\s]/g, "").toUpperCase();
+  return value.replace(/[./\-\s]/g, "").toUpperCase();
 }
 
 function cnpjCheckDigit(base: string): number {
@@ -209,7 +207,6 @@ export type FinishVisitResponse = VisitDetails;
 export type CreateVisitRequest = {
   id?: VisitId;
   clientId: ClientId;
-  // Técnico responsável. Com `employeeIds`, vale o primeiro da lista.
   employeeId?: UserId;
   employeeIds?: UserId[];
   scheduledFor: string;

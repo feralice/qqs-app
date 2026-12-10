@@ -27,8 +27,6 @@ export type CreateVisitInput = {
 
 export type CreateVisitResult = { visit: Visit; created: boolean };
 
-// O id pode vir do aparelho (criação offline): reenviar o mesmo id devolve a
-// visita já criada em vez de duplicar (RF-042).
 export async function createVisit(
   deps: CreateVisitDeps,
   input: CreateVisitInput,
@@ -42,7 +40,6 @@ export async function createVisit(
   const client = await deps.clients.findById(input.clientId);
   if (!client?.active) throw new ClientNotFoundError();
 
-  // Técnico só agenda para si; supervisor escolhe a equipe e o primeiro vira o responsável.
   const requested = input.actor.role === "supervisor"
     ? (input.employeeIds ?? (input.employeeId ? [input.employeeId] : []))
     : [input.actor.sub];

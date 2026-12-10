@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { InMemoryIdempotencyStore } from "../../../test-support/in-memory-idempotency-store.js";
 import { ConflictError } from "../../../domain/common/errors.js";
-import { EmployeeNotFoundError, VisitNotFoundError, type Visit } from "../../../domain/visits/visit.js";
+import { EmployeeNotFoundError, type Visit } from "../../../domain/visits/visit.js";
 import { createAdminActions } from "./admin-actions.js";
 
 const users = {

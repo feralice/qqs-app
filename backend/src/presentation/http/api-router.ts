@@ -6,7 +6,6 @@ import { ValidationError } from "../../domain/common/errors.js";
 
 export type HttpMethod = "get" | "post" | "patch" | "put" | "delete";
 
-// Obrigatório em toda rota: esquecer de proteger um endpoint vira erro de tipo.
 export type Access = "public" | "authenticated" | "supervisor";
 
 export type ResponseSpec = {
@@ -27,7 +26,6 @@ export type RouteSpec<Body extends z.ZodType, Query extends z.ZodType, A extends
   responses: Record<number, ResponseSpec>;
 };
 
-// Nas rotas protegidas os guards já garantiram o login, então `auth` não é opcional.
 export type RouteInput<Body extends z.ZodType, Query extends z.ZodType, A extends Access> = {
   body: z.output<Body>;
   query: z.output<Query>;
@@ -53,10 +51,6 @@ function parse<T extends z.ZodType>(schema: T | undefined, value: unknown, part:
   return result.data;
 }
 
-/**
- * Registra a rota no Express e guarda a especificação para gerar o OpenAPI.
- * A validação usa o mesmo schema da documentação, então as duas não divergem.
- */
 export class ApiRouter {
   readonly router = Router();
   readonly routes: Array<RouteSpec<z.ZodType, z.ZodType>> = [];

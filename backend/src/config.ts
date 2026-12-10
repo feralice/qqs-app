@@ -7,7 +7,6 @@ export type ServerConfig = {
   seedDevelopmentData: boolean;
 };
 
-// Contas de teste têm senha conhecida: só entram no banco local (PGlite) ou com opt-in explícito.
 export function loadServerConfig(env: Record<string, string | undefined>): ServerConfig {
   const databaseUrl = env.DATABASE_URL || undefined;
   if (databaseUrl && !env.JWT_SECRET) {

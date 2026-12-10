@@ -28,7 +28,6 @@ export function createAdminActions(
   idempotency: IdempotencyStore,
   users: { findById(id: string): Promise<Pick<User, "id" | "active" | "role"> | undefined> },
 ) {
-  // Reagendar fica em `rescheduleVisit` (application/visits): a regra, o motivo e o histórico são os mesmos para admin e técnico.
   function reassignVisit(input: {
     visitId: string;
     employeeId?: string;

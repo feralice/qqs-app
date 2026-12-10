@@ -4,7 +4,6 @@ import type { Actor } from "../../../domain/common/actor.js";
 import { requireClient } from "../commands/require-client.js";
 import type { ClientRepository } from "../ports.js";
 
-// Empresa inativa só aparece para supervisor, e só quando ele pede.
 export function listClients(
   repository: Pick<ClientRepository, "list">,
   actor: Actor,

@@ -83,7 +83,6 @@ export const visits = pgTable("visits", {
   updatedAt: timestampColumn("updated_at").notNull().defaultNow(),
 });
 
-// Equipe de cada visita. `position` 0 é o técnico responsável (igual a visits.employee_id).
 export const visitEmployees = pgTable(
   "visit_employees",
   {
@@ -94,7 +93,6 @@ export const visitEmployees = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.visitId, table.employeeId] }),
-    // O filtro de visibilidade do técnico busca por employee_id.
     index("visit_employees_employee_idx").on(table.employeeId),
   ],
 );

@@ -33,7 +33,7 @@ export class DrizzleClientRepository implements ClientRepository {
       await this.db.update(clients).set({ ...changes, updatedAt: new Date() }).where(eq(clients.id, client.id));
       return;
     }
-    const { id, ...fields } = client;
+    const { id: _id, ...fields } = client;
     await this.db
       .insert(clients)
       .values(client)

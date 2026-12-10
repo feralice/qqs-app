@@ -9,7 +9,6 @@ export type OpenApiInfo = { title: string; version: string; description?: string
 
 const LOCAL_REF = /"#\/\$defs\/([^"]+)"/g;
 
-// Schemas com `.meta({ id })` viram components reutilizáveis; o resto fica inline.
 class ComponentRegistry {
   readonly schemas: Record<string, JsonSchema> = {};
   private readonly rawByName = new Map<string, string>();
@@ -30,8 +29,6 @@ class ComponentRegistry {
     return rewrite(root);
   }
 
-  // Entrada e saída do mesmo schema podem diferir (ex.: campo com default é
-  // opcional na entrada e obrigatório na saída).
   private nameFor(id: string, definition: JsonSchema, io: Io): string {
     const raw = JSON.stringify(definition);
     const name = io === "input" ? `${id}Input` : id;

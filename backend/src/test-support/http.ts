@@ -19,8 +19,6 @@ export async function createTestApp(): Promise<Express> {
   return createApp({ db, jwtSecret: "test-secret", logger: createLogger("silent") });
 }
 
-// bcrypt e o banco respondem em várias etapas assíncronas; espera o fim da
-// resposta em vez de um único tick.
 export async function call(app: Express, options: RequestOptions) {
   const response = createResponse();
   app(createRequest(options), response);

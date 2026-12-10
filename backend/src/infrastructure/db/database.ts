@@ -13,8 +13,6 @@ export type OpenDatabase = {
 
 const MIGRATIONS_FOLDER = fileURLToPath(new URL("../../../drizzle", import.meta.url));
 
-// Sem DATABASE_URL o backend usa PGlite (Postgres em WASM): mesmos tipos e SQL,
-// sem depender de Docker no desenvolvimento e nos testes.
 export async function openDatabase(config: { url?: string; dataDir?: string }): Promise<OpenDatabase> {
   if (config.url) {
     const { Pool } = await import("pg");
@@ -29,7 +27,6 @@ export async function openDatabase(config: { url?: string; dataDir?: string }): 
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
-  // PGlite cria apenas o último nível do caminho; num clone novo `.data` ainda não existe.
   if (config.dataDir) mkdirSync(config.dataDir, { recursive: true });
   const client = new PGlite(config.dataDir);
   const db = drizzle(client, { schema });

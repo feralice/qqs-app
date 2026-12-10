@@ -16,8 +16,6 @@ export class DrizzleIdempotencyStore implements IdempotencyStore {
     return row?.result as T | undefined;
   }
 
-  // Duas requisições simultâneas com o mesmo id: a segunda não sobrescreve e
-  // devolve o que a primeira gravou.
   async save<T>(operationId: OperationId, action: string, result: T): Promise<T> {
     await this.db.insert(processedOperations).values({ operationId, action, result }).onConflictDoNothing();
     return (await this.find<T>(operationId)) as T;

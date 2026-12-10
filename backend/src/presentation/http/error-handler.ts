@@ -27,7 +27,6 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
       response.status(statusByKind[error.kind]).json(body);
       return;
     }
-    // JSON malformado chega do express.json() com status 400.
     if (error instanceof SyntaxError && "status" in error && error.status === 400) {
       response.status(400).json({ error: "malformed json body" } satisfies ErrorBody);
       return;

@@ -21,7 +21,6 @@ export function isValidArrivalData(
   );
 }
 
-// Sem GPS não há como conferir a distância: conta como fora do raio (RF-016).
 export function evaluateRadius(
   client: ClientLocation,
   location?: ArrivalLocation,

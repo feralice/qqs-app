@@ -13,7 +13,6 @@ import { runOnce, type IdempotencyStore } from "../../common/idempotency.js";
 import type { VisitRepository } from "../ports.js";
 import { getVisibleVisit } from "../queries/visit-queries.js";
 
-// Evita que o histórico (devolvido em toda resposta) cresça sem limite.
 const MAX_HISTORY = 50;
 
 export type RescheduleVisitDeps = {
@@ -30,9 +29,7 @@ export type RescheduleVisitInput = {
   operationId: OperationId;
 };
 
-// Técnico da equipe e supervisor reagendam; a visibilidade limita o técnico à própria equipe.
 export async function rescheduleVisit(deps: RescheduleVisitDeps, input: RescheduleVisitInput): Promise<Visit> {
-  // Autorização antes da idempotência: repetir um operationId nunca devolve visita que o ator não enxerga.
   const visit = await getVisibleVisit(deps.visits, input.visitId, input.actor);
 
   const result = await runOnce(deps.idempotency, input.operationId, "visit.reschedule", async () => {

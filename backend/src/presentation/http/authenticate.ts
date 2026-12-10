@@ -5,7 +5,6 @@ import { ForbiddenError, UnauthorizedError } from "../../domain/common/errors.js
 import type { AuthenticatedRequest } from "./api-router.js";
 import type { TokenService, UserRepository } from "../../application/auth/ports.js";
 
-// Confere o header "Authorization: Bearer <token>" e anexa o usuário logado em req.auth.
 export function authenticate(tokens: TokenService, users: Pick<UserRepository, "findById">) {
   return async (request: AuthenticatedRequest, _response: Response, next: NextFunction): Promise<void> => {
     const header = request.headers.authorization;
@@ -32,7 +31,6 @@ export function authenticate(tokens: TokenService, users: Pick<UserRepository, "
   };
 }
 
-// Só libera a rota pros perfis listados. Usar depois de authenticate().
 export function authorize(...roles: UserRole[]) {
   return (request: AuthenticatedRequest, _response: Response, next: NextFunction): void => {
     next(request.auth && roles.includes(request.auth.role) ? undefined : new ForbiddenError("forbidden"));

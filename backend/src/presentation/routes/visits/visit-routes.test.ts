@@ -4,7 +4,6 @@ import type { RequestOptions } from "node-mocks-http";
 
 import { authedCall, call, createTestApp, login, type TestRole } from "../../../test-support/http.js";
 
-// Cada teste ganha seu próprio app + login, pra não depender de estado de outro teste.
 async function request(options: RequestOptions, role: TestRole = "employee") {
   const app = await createTestApp();
   return authedCall(app, await login(app, role), options);

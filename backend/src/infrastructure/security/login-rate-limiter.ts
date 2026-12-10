@@ -3,8 +3,6 @@ const LOCKOUT_MS = 15 * 60 * 1000;
 
 type Attempts = { count: number; lockedUntil?: number };
 
-// Limita tentativas de login por e-mail, pra dificultar força bruta.
-// Em memória: reinicia se o servidor reiniciar, aceitável pro MVP.
 export class LoginRateLimiter {
   private readonly attemptsByEmail = new Map<string, Attempts>();
 

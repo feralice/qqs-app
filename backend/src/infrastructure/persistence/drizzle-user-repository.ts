@@ -35,7 +35,7 @@ export class DrizzleUserRepository implements EmployeeAdminRepository {
   }
 
   async save(user: User): Promise<void> {
-    const { id, ...fields } = user;
+    const { id: _id, ...fields } = user;
     await this.mapDuplicateEmail(() => this.db.insert(users).values(user).onConflictDoUpdate({ target: users.id, set: fields }));
   }
 

@@ -4,7 +4,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Regra de dependência da Clean Architecture: imports só apontam para dentro.
 // presentation -> infrastructure -> application -> domain
 const SRC = dirname(fileURLToPath(import.meta.url));
 type Layer = "domain" | "application" | "infrastructure" | "presentation";
@@ -16,13 +15,18 @@ const allowedLayers: Record<Layer, Layer[]> = {
   presentation: ["presentation", "infrastructure", "application", "domain"],
 };
 
-// Núcleo sem framework: só contratos compartilhados e módulos nativos do Node.
 const allowedPackages: Record<Layer, (name: string) => boolean> = {
   domain: (name) => name === "@qqs/contracts",
   application: (name) => name === "@qqs/contracts" || name.startsWith("node:"),
   infrastructure: () => true,
   presentation: () => true,
 };
+
+const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["']([^"']+)["']/g;
+
+export function specifiersOf(source: string): string[] {
+  return [...source.matchAll(IMPORT_SPECIFIER)].map(([, specifier]) => specifier!);
+}
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -42,7 +46,7 @@ function violations(): string[] {
   for (const file of sourceFiles(SRC)) {
     const layer = layerOf(file);
     if (!layer) continue;
-    const imports = readFileSync(file, "utf8").matchAll(/^\s*(?:import|export)[^"']*?from\s*["']([^"']+)["']/gm);
+    const imports = readFileSync(file, "utf8").matchAll(IMPORT_SPECIFIER);
     for (const [, specifier] of imports) {
       const where = relative(SRC, file);
       if (specifier.startsWith(".")) {
@@ -58,4 +62,11 @@ function violations(): string[] {
 
 test("source dependencies point only inwards", () => {
   assert.deepEqual(violations(), []);
+});
+
+test("the import scanner also sees dynamic imports and require", () => {
+  assert.deepEqual(
+    specifiersOf('import a from "x";\nexport * from "../y.js";\nconst z = await import("w");\nconst q = require("node:fs");'),
+    ["x", "../y.js", "w", "node:fs"],
+  );
 });

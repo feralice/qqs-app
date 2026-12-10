@@ -10,7 +10,6 @@ const statusLabel: Record<Visit["status"], string> = {
   completed: "Concluída",
 };
 
-// RF-037: mesmo filtro da tela de histórico, exportado para planilha.
 export async function exportVisitHistory(
   deps: {
     visits: VisitHistoryRepository;

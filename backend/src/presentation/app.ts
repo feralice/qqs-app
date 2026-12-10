@@ -33,7 +33,6 @@ export type AppDependencies = {
   logger?: Logger;
 };
 
-// Composition root: único lugar que conhece as implementações concretas.
 export function createApp({ db, jwtSecret, logger = createLogger() }: AppDependencies): Express {
   const users = new DrizzleUserRepository(db);
   const clients = new DrizzleClientRepository(db);
@@ -77,7 +76,6 @@ export function createApp({ db, jwtSecret, logger = createLogger() }: AppDepende
   const app = express();
   app.use(requestLogger(logger));
   app.use((_request, response, next) => {
-    // Permite que o app web em localhost chame a API pela rede local (Chrome Private Network Access).
     response.setHeader("Access-Control-Allow-Private-Network", "true");
     next();
   });
