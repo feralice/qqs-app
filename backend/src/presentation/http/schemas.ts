@@ -10,7 +10,7 @@ export const ErrorSchema = z
 
 export const isoDateTime = z.iso.datetime({ offset: true });
 export const isoDate = z.iso.date();
-export const operationId = z.string().min(1).describe("Chave de idempotência gerada no aparelho.");
+export const operationId = z.string().min(1).max(128).describe("Chave de idempotência gerada no aparelho.");
 
 export const ArrivalLocationSchema = z
   .object({

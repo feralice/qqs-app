@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 
 import type { Database } from "./database.js";
-import { clientSystems, clients, users, visits } from "./schema.js";
+import { clientSystems, clients, users, visitEmployees, visits } from "./schema.js";
 
 let passwordHashes: Promise<{ admin: string; technician: string }> | undefined;
 
@@ -58,5 +58,10 @@ export async function seedDevelopmentData(db: Database): Promise<void> {
       status: "assigned",
       scheduledFor: new Date("2026-09-21T13:00:00.000Z"),
     })
+    .onConflictDoNothing();
+
+  await db
+    .insert(visitEmployees)
+    .values({ visitId: "visit-001", employeeId: "employee-001", position: 0 })
     .onConflictDoNothing();
 }

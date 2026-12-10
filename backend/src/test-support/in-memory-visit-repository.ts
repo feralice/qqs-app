@@ -1,6 +1,6 @@
 import type { OperationId, UserId, VisitId } from "@qqs/contracts";
 
-import type { Visit } from "../domain/visits/visit.js";
+import { assignedEmployeeIds, type Visit } from "../domain/visits/visit.js";
 import type { VisitRepository } from "../application/visits/ports.js";
 
 // Fake para testes de caso de uso; a aplicação usa DrizzleVisitRepository.
@@ -26,7 +26,7 @@ export class InMemoryVisitRepository implements VisitRepository {
 
   async list(filter?: { employeeId?: UserId }): Promise<Visit[]> {
     return [...this.visits.values()].filter(
-      (visit) => !filter?.employeeId || visit.employeeId === filter.employeeId,
+      (visit) => !filter?.employeeId || assignedEmployeeIds(visit).includes(filter.employeeId),
     );
   }
 }

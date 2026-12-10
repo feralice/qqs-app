@@ -3,7 +3,7 @@ import type {
   EmployeeSummary,
 } from "@qqs/contracts";
 
-import type { Visit } from "../../../domain/visits/visit.js";
+import { assignedEmployeeIds, type Visit } from "../../../domain/visits/visit.js";
 
 export type DashboardVisitRepository = {
   list(): Promise<Visit[]>;
@@ -40,10 +40,9 @@ export async function getAdminDashboard(
   const activeByEmployee = new Map<string, number>();
   for (const visit of visits) {
     if (visit.status === "in_progress") {
-      activeByEmployee.set(
-        visit.employeeId,
-        (activeByEmployee.get(visit.employeeId) ?? 0) + 1,
-      );
+      for (const employeeId of assignedEmployeeIds(visit)) {
+        activeByEmployee.set(employeeId, (activeByEmployee.get(employeeId) ?? 0) + 1);
+      }
     }
   }
 

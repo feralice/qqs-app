@@ -14,11 +14,18 @@ const VisitPhotoSchema = z
 
 const visitStatus = z.enum(["assigned", "draft", "in_progress", "completed", "synced", "pending_sync", "sync_failed"]);
 
+export const RescheduleVisitBody = z.object({
+  operationId,
+  scheduledFor: isoDateTime,
+  reason: z.string().trim().min(1).max(500),
+});
+
 export const VisitDetailsSchema = z
   .object({
     id: z.string(),
     clientId: z.string(),
     employeeId: z.string().optional(),
+    employeeIds: z.array(z.string()).optional(),
     clientName: z.string(),
     scheduledFor: z.string(),
     status: visitStatus,
@@ -42,6 +49,9 @@ export const VisitDetailsSchema = z
     description: z.string().optional(),
     attendants: z.array(EmployeeSummarySchema).optional(),
     photos: z.array(VisitPhotoSchema).optional(),
+    reschedules: z
+      .array(z.object({ from: z.string().optional(), to: z.string(), reason: z.string(), byUserId: z.string(), at: z.string() }))
+      .optional(),
     finishedAt: z.string().optional(),
     syncStatus: z.enum(["pending", "syncing", "synced", "failed"]),
   })
@@ -51,9 +61,11 @@ export const VisitListSchema = z.object({ items: z.array(VisitDetailsSchema) });
 export const EmployeeListSchema = z.object({ items: z.array(EmployeeSummarySchema) });
 
 export const CreateVisitBody = z.object({
-  id: z.string().min(1).optional().describe("UUID gerado no aparelho; reenviar o mesmo id não duplica."),
-  clientId: z.string().min(1),
-  employeeId: z.string().min(1).optional().describe("Só vale para supervisor; técnico agenda para si."),
+  id: z.string().min(1).max(128).optional().describe("UUID gerado no aparelho; reenviar o mesmo id não duplica."),
+  clientId: z.string().min(1).max(128),
+  employeeId: z.string().min(1).max(128).optional().describe("Só vale para supervisor; técnico agenda para si."),
+  employeeIds: z.array(z.string().min(1).max(128)).min(1).max(20).optional()
+    .describe("Equipe da visita (só supervisor). O primeiro é o responsável e tem prioridade sobre `employeeId`."),
   scheduledFor: isoDateTime.optional(),
 }) satisfies z.ZodType<Partial<CreateVisitRequest>>;
 

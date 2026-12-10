@@ -21,6 +21,7 @@ export type CreateVisitInput = {
   id?: string;
   clientId: string;
   employeeId?: string;
+  employeeIds?: string[];
   scheduledFor?: string;
 };
 
@@ -41,12 +42,23 @@ export async function createVisit(
   const client = await deps.clients.findById(input.clientId);
   if (!client?.active) throw new ClientNotFoundError();
 
-  // Técnico só agenda para si; supervisor escolhe o responsável.
-  const employeeId = input.actor.role === "supervisor" ? input.employeeId : input.actor.sub;
-  const employee = employeeId ? await deps.users.findById(employeeId) : undefined;
-  if (!employee?.active) throw new EmployeeNotFoundError();
+  // Técnico só agenda para si; supervisor escolhe a equipe e o primeiro vira o responsável.
+  const requested = input.actor.role === "supervisor"
+    ? (input.employeeIds ?? (input.employeeId ? [input.employeeId] : []))
+    : [input.actor.sub];
+  const employeeIds = [...new Set(requested)];
+  if (employeeIds.length === 0) throw new EmployeeNotFoundError();
+  const team = await Promise.all(employeeIds.map((employeeId) => deps.users.findById(employeeId)));
+  if (team.some((employee) => !employee?.active)) throw new EmployeeNotFoundError();
 
   const scheduledFor = (input.scheduledFor ? new Date(input.scheduledFor) : deps.clock.now()).toISOString();
-  const visit = await deps.visits.save({ id, clientId: client.id, employeeId: employee.id, scheduledFor, status: "assigned" });
+  const visit = await deps.visits.save({
+    id,
+    clientId: client.id,
+    employeeId: employeeIds[0]!,
+    employeeIds,
+    scheduledFor,
+    status: "assigned",
+  });
   return { visit, created: true };
 }

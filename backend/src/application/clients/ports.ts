@@ -13,6 +13,6 @@ export type ClientRepository = {
   findById(id: ClientId): Promise<ClientSummary | undefined>;
   findByCnpj(cnpj: string): Promise<ClientSummary | undefined>;
   list(filter: ClientListFilter): Promise<ClientSummary[]>;
-  save(client: ClientRecord): Promise<void>;
+  save(client: ClientRecord, changes?: Partial<ClientRecord>): Promise<void>;
   addSystem(system: ClientSystem): Promise<void>;
 };

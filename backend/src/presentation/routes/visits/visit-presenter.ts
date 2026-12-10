@@ -1,6 +1,6 @@
 import type { VisitDetails } from "@qqs/contracts";
 
-import type { Visit } from "../../../domain/visits/visit.js";
+import { assignedEmployeeIds, type Visit } from "../../../domain/visits/visit.js";
 
 export function toVisitDetails(visit: Visit): VisitDetails {
   const systems = visit.systems ?? [];
@@ -8,6 +8,7 @@ export function toVisitDetails(visit: Visit): VisitDetails {
     id: visit.id,
     clientId: visit.clientId,
     employeeId: visit.employeeId,
+    employeeIds: assignedEmployeeIds(visit),
     clientName: visit.clientName ?? visit.clientId,
     scheduledFor: visit.scheduledFor ?? new Date(0).toISOString(),
     status: visit.status,
@@ -29,6 +30,7 @@ export function toVisitDetails(visit: Visit): VisitDetails {
     description: visit.description,
     attendants: visit.attendants,
     photos: visit.photos,
+    reschedules: visit.reschedules?.length ? visit.reschedules : undefined,
     finishedAt: visit.finishedAt,
     syncStatus: "synced",
   };

@@ -15,6 +15,34 @@
       "when": 1791257250013,
       "tag": "0001_processed_operations",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796858394284,
+      "tag": "0002_magenta_tana_nile",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796860877888,
+      "tag": "0003_visit_team",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796862234484,
+      "tag": "0004_visit_reschedules",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796862525717,
+      "tag": "0005_visit_employees_index",
+      "breakpoints": true
     }
   ]
 }

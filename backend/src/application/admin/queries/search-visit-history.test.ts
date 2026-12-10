@@ -19,3 +19,13 @@ test("searchVisitHistory returns an empty page for no matches", async () => {
   const result = await searchVisitHistory({ list: async () => [] }, { from: "2026-09-27", to: "2026-09-27" });
   assert.deepEqual(result, { items: [], total: 0 });
 });
+
+test("searchVisitHistory matches any technician of the team", async () => {
+  const visits: Visit[] = [
+    { id: "v-1", clientId: "c-1", employeeId: "e-1", employeeIds: ["e-1", "e-2"], status: "completed", scheduledFor: "2026-09-27T09:00:00.000Z" },
+    { id: "v-2", clientId: "c-2", employeeId: "e-3", status: "completed", scheduledFor: "2026-09-27T10:00:00.000Z" },
+  ];
+  const result = await searchVisitHistory({ list: async () => visits }, { from: "2026-09-27", to: "2026-09-27", employeeId: "e-2" });
+
+  assert.deepEqual(result.items.map((item) => item.id), ["v-1"]);
+});

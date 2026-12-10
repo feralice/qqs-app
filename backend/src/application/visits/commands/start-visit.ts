@@ -13,6 +13,7 @@ import {
   VisitAlreadyFinishedError,
   VisitAlreadyStartedError,
   type Visit,
+  OperationIdReusedError,
 } from "../../../domain/visits/visit.js";
 import { evaluateRadius, isValidArrivalData } from "../../../domain/visits/arrival.js";
 import type { VisitRepository } from "../ports.js";
@@ -36,6 +37,7 @@ export async function startVisit(
     input.operationId,
   );
   if (appliedOperation) {
+    if (appliedOperation.id !== input.visitId) throw new OperationIdReusedError();
     return appliedOperation;
   }
 

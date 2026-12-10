@@ -10,6 +10,11 @@ export type UserRepository = {
   save(user: User): Promise<void>;
 };
 
+export type EmployeeAdminRepository = UserRepository & {
+  updateActiveEmployee(id: UserId, profile: Pick<User, "name" | "email">): Promise<User | undefined>;
+  deactivateEmployee(id: UserId): Promise<boolean>;
+};
+
 export type PasswordHasher = {
   hash(plainText: string): Promise<string>;
   compare(plainText: string, hash: string): Promise<boolean>;

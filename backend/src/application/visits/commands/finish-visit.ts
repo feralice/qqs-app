@@ -8,7 +8,7 @@ import type {
   VisitPhoto,
 } from "@qqs/contracts";
 
-import { VisitNotInProgressError, type Visit } from "../../../domain/visits/visit.js";
+import { OperationIdReusedError, VisitNotInProgressError, type Visit } from "../../../domain/visits/visit.js";
 
 export type FinishVisitInput = {
   visitId: VisitId;
@@ -34,6 +34,7 @@ export async function finishVisit(
 ): Promise<Visit> {
   const appliedOperation = await repository.findByFinishOperationId(input.operationId);
   if (appliedOperation) {
+    if (appliedOperation.id !== input.visitId) throw new OperationIdReusedError();
     return appliedOperation;
   }
 

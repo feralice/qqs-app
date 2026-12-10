@@ -8,6 +8,8 @@ import type { UserRepository } from "../../../application/auth/ports.js";
 import type { ClientRepository } from "../../../application/clients/ports.js";
 import { createVisit } from "../../../application/visits/commands/create-visit.js";
 import { finishVisit } from "../../../application/visits/commands/finish-visit.js";
+import { rescheduleVisit } from "../../../application/visits/commands/reschedule-visit.js";
+import type { IdempotencyStore } from "../../../application/common/idempotency.js";
 import { startVisit } from "../../../application/visits/commands/start-visit.js";
 import type { VisitRepository } from "../../../application/visits/ports.js";
 import { getVisibleVisit, listVisibleVisits } from "../../../application/visits/queries/visit-queries.js";
@@ -15,6 +17,7 @@ import { VisitNotFoundError } from "../../../domain/visits/visit.js";
 import { toVisitDetails } from "./visit-presenter.js";
 import {
   CreateVisitBody,
+  RescheduleVisitBody,
   EmployeeListSchema,
   FinishVisitBody,
   StartVisitBody,
@@ -27,7 +30,13 @@ const visitResponse = { description: "Visita atualizada.", schema: VisitDetailsS
 
 export function registerVisitRoutes(
   api: ApiRouter,
-  deps: { visits: VisitRepository; users: UserRepository; clients: ClientRepository; clock: Clock },
+  deps: {
+    visits: VisitRepository;
+    users: UserRepository;
+    clients: ClientRepository;
+    clock: Clock;
+    idempotency: IdempotencyStore;
+  },
 ): void {
   api.route(
     {
@@ -162,4 +171,29 @@ export function registerVisitRoutes(
       response.json(toVisitDetails({ ...current, ...visit }));
     },
   );
+
+  api.route(
+    {
+      method: "post",
+      path: "/visits/:id/reschedule",
+      tag,
+      access: "authenticated",
+      summary: "Reagenda uma visita que ainda não começou, com motivo (idempotente por operationId).",
+      body: RescheduleVisitBody,
+      responses: {
+        200: visitResponse,
+        400: errorResponses.validation,
+        404: errorResponses.notFound,
+        409: errorResponses.conflict,
+      },
+    },
+    async ({ auth, params, body }, response) => {
+      const visit = await rescheduleVisit(
+        { visits: deps.visits, idempotency: deps.idempotency, clock: deps.clock },
+        { actor: auth, visitId: params.id, ...body },
+      );
+      response.json(toVisitDetails(visit));
+    },
+  );
 }
+

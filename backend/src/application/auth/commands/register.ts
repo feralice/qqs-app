@@ -20,27 +20,19 @@ export type RegisterResult = {
   user: AuthUser;
 };
 
-// Cadastro público só cria conta de técnico. Perfil de administrador
-// continua restrito a contas mantidas pela equipe, nunca por auto-cadastro.
-export async function register(
-  deps: {
-    users: UserRepository;
-    hasher: PasswordHasher;
-    tokens: TokenService;
-    refreshTokens: RefreshTokenRepository;
-    now?: Date;
-  },
-  input: RegisterInput,
-): Promise<RegisterResult> {
+export function validateEmployeeProfile(input: Pick<RegisterInput, "name" | "email">) {
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
+  if (!name) throw new InvalidRegistrationError("name is required");
+  if (!EMAIL_PATTERN.test(email)) throw new InvalidRegistrationError("a valid email is required");
+  return { name, email };
+}
 
-  if (!name) {
-    throw new InvalidRegistrationError("name is required");
-  }
-  if (!EMAIL_PATTERN.test(email)) {
-    throw new InvalidRegistrationError("a valid email is required");
-  }
+export async function createEmployee(
+  deps: { users: UserRepository; hasher: PasswordHasher },
+  input: RegisterInput,
+): Promise<AuthUser> {
+  const { name, email } = validateEmployeeProfile(input);
   if (input.password.length < 6) {
     throw new InvalidRegistrationError("password must have at least 6 characters");
   }
@@ -59,6 +51,21 @@ export async function register(
   };
   await deps.users.save(user);
 
+  return { id: user.id, name: user.name, email: user.email, role: user.role };
+}
+
+// Cadastro público só cria conta de técnico.
+export async function register(
+  deps: {
+    users: UserRepository;
+    hasher: PasswordHasher;
+    tokens: TokenService;
+    refreshTokens: RefreshTokenRepository;
+    now?: Date;
+  },
+  input: RegisterInput,
+): Promise<RegisterResult> {
+  const user = await createEmployee(deps, input);
   const accessToken = deps.tokens.signAccessToken({ sub: user.id, role: user.role });
   const refreshToken = randomUUID() + randomUUID();
   const now = deps.now ?? new Date();
@@ -70,6 +77,6 @@ export async function register(
   return {
     accessToken,
     refreshToken,
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    user,
   };
 }

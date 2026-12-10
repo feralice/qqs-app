@@ -8,6 +8,7 @@ import type { IdempotencyStore } from "../../../application/common/idempotency.j
 import type { VisitRepository } from "../../../application/visits/ports.js";
 import { toVisitDetails } from "../visits/visit-presenter.js";
 import { VisitDetailsSchema } from "../visits/visit-schemas.js";
+import type { UserRepository } from "../../../application/auth/ports.js";
 import { createAdminActions } from "../../../application/admin/commands/admin-actions.js";
 import { exportVisitHistory } from "../../../application/admin/queries/export-visit-history.js";
 import { getAdminDashboard } from "../../../application/admin/queries/get-admin-dashboard.js";
@@ -18,7 +19,6 @@ import {
   HistoryQuery,
   HistorySchema,
   ReassignBody,
-  RescheduleBody,
   ResolveAlertBody,
   ResolvedAlertSchema,
 } from "./admin-schemas.js";
@@ -27,6 +27,7 @@ const tag = "Administração";
 
 export type AdminRouteDeps = {
   visits: VisitRepository;
+  users: Pick<UserRepository, "findById">;
   employees: { list(): Promise<EmployeeSummary[]> };
   idempotency: IdempotencyStore;
   exporter: TabularExporter;
@@ -34,7 +35,7 @@ export type AdminRouteDeps = {
 };
 
 export function registerAdminRoutes(api: ApiRouter, deps: AdminRouteDeps): void {
-  const actions = createAdminActions(deps.visits, deps.idempotency);
+  const actions = createAdminActions(deps.visits, deps.idempotency, deps.users);
 
   function historyFilters(query: Partial<VisitHistoryFilters>): VisitHistoryFilters {
     const from = query.from ?? deps.clock.now().toISOString().slice(0, 10);
@@ -95,25 +96,6 @@ export function registerAdminRoutes(api: ApiRouter, deps: AdminRouteDeps): void 
         .type(deps.exporter.contentType)
         .attachment(`visitas_${filters.from}_${filters.to}.${deps.exporter.extension}`)
         .send(file);
-    },
-  );
-
-  api.route(
-    {
-      method: "post",
-      path: "/admin/visits/:id/reschedule",
-      tag,
-      access: "supervisor",
-      summary: "Reagenda uma visita (idempotente por operationId).",
-      body: RescheduleBody,
-      responses: {
-        200: { description: "Visita reagendada.", schema: VisitDetailsSchema },
-        400: errorResponses.validation,
-        404: errorResponses.notFound,
-      },
-    },
-    async ({ params, body }, response) => {
-      response.json(toVisitDetails(await actions.rescheduleVisit({ visitId: params.id, ...body })));
     },
   );
 

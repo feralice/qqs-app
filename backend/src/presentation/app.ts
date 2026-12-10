@@ -2,6 +2,7 @@ import cors from "cors";
 import express, { type Express } from "express";
 import swaggerUi from "swagger-ui-express";
 
+import { registerEmployeeRoutes } from "./routes/admin/employee-routes.js";
 import { registerAdminRoutes } from "./routes/admin/admin-routes.js";
 import { BcryptPasswordHasher } from "../infrastructure/security/bcrypt-password-hasher.js";
 import { DrizzleRefreshTokenRepository } from "../infrastructure/persistence/drizzle-refresh-token-repository.js";
@@ -39,7 +40,8 @@ export function createApp({ db, jwtSecret, logger = createLogger() }: AppDepende
   const visits = new DrizzleVisitRepository(db);
   const tokens = new JwtTokenService(jwtSecret ?? process.env.JWT_SECRET ?? "dev-only-secret-troque-em-producao");
 
-  const requireLogin = authenticate(tokens);
+  const hasher = new BcryptPasswordHasher();
+  const requireLogin = authenticate(tokens, users);
   const api = new ApiRouter({
     authenticated: [requireLogin],
     supervisor: [requireLogin, authorize("supervisor")],
@@ -48,16 +50,19 @@ export function createApp({ db, jwtSecret, logger = createLogger() }: AppDepende
   registerHealthRoute(api);
   registerAuthRoutes(api, {
     users,
-    hasher: new BcryptPasswordHasher(),
+    hasher,
     tokens,
     refreshTokens: new DrizzleRefreshTokenRepository(db),
     rateLimiter: new LoginRateLimiter(),
   });
+  registerEmployeeRoutes(api, { users, hasher });
   registerClientRoutes(api, clients);
-  registerVisitRoutes(api, { visits, users, clients, clock: systemClock });
+  const idempotency = new DrizzleIdempotencyStore(db);
+  registerVisitRoutes(api, { visits, users, clients, clock: systemClock, idempotency });
   registerAdminRoutes(api, {
     visits,
-    idempotency: new DrizzleIdempotencyStore(db),
+    idempotency,
+    users,
     exporter: new CsvExporter(),
     employees: { list: () => listEmployees(users) },
     clock: systemClock,
@@ -77,7 +82,7 @@ export function createApp({ db, jwtSecret, logger = createLogger() }: AppDepende
     next();
   });
   app.use(cors({ origin: true, credentials: true }));
-  app.use(express.json());
+  app.use(express.json({ limit: "512kb" }));
   app.get("/openapi.json", (_request, response) => {
     response.json(openApi);
   });

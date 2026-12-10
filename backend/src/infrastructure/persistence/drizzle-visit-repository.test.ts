@@ -63,3 +63,31 @@ test("list filters by employee", async () => {
 test("unknown visit returns undefined", async () => {
   assert.equal(await (await repository()).findById("missing"), undefined);
 });
+
+test("a seeded visit has its responsible technician as the whole team", async () => {
+  const visit = await (await repository()).findById("visit-001");
+
+  assert.equal(visit?.employeeId, "employee-001");
+  assert.deepEqual(visit?.employeeIds, ["employee-001"]);
+});
+
+test("save stores the team and list finds the visit for every member", async () => {
+  const repo = await repository();
+  const current = await repo.findById("visit-001");
+  const saved = await repo.save({ ...current!, employeeId: "employee-002", employeeIds: ["employee-002", "employee-001"] });
+
+  assert.equal(saved.employeeId, "employee-002");
+  assert.deepEqual(saved.employeeIds, ["employee-002", "employee-001"]);
+  assert.deepEqual((await repo.list({ employeeId: "employee-001" })).map((visit) => visit.id), ["visit-001"]);
+  assert.deepEqual((await repo.list({ employeeId: "employee-002" })).map((visit) => visit.id), ["visit-001"]);
+});
+
+test("save drops technicians removed from the team", async () => {
+  const repo = await repository();
+  const current = await repo.findById("visit-001");
+  await repo.save({ ...current!, employeeIds: ["employee-001", "employee-002"] });
+  const saved = await repo.save({ ...current!, employeeIds: ["employee-001"] });
+
+  assert.deepEqual(saved.employeeIds, ["employee-001"]);
+  assert.deepEqual(await repo.list({ employeeId: "employee-002" }), []);
+});

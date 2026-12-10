@@ -1,10 +1,10 @@
-import { asc, eq, inArray, type SQL } from "drizzle-orm";
+import { asc, eq, inArray, or, type SQL } from "drizzle-orm";
 import type { OperationId, UserId, VisitId } from "@qqs/contracts";
 
 import type { Database } from "../db/database.js";
-import { clientSystems, clients, visits } from "../db/schema.js";
+import { clientSystems, clients, visitEmployees, visits } from "../db/schema.js";
 import type { VisitRepository } from "../../application/visits/ports.js";
-import type { Visit } from "../../domain/visits/visit.js";
+import { assignedEmployeeIds, type Visit } from "../../domain/visits/visit.js";
 
 const toIso = (value: Date | null) => value?.toISOString();
 const toDate = (value: string | undefined) => (value ? new Date(value) : null);
@@ -25,7 +25,9 @@ export class DrizzleVisitRepository implements VisitRepository {
   }
 
   async list(filter?: { employeeId?: UserId }): Promise<Visit[]> {
-    return this.select(filter?.employeeId ? eq(visits.employeeId, filter.employeeId) : undefined);
+    if (!filter?.employeeId) return this.select(undefined);
+    const onTeam = this.db.select({ id: visitEmployees.visitId }).from(visitEmployees).where(eq(visitEmployees.employeeId, filter.employeeId));
+    return this.select(or(eq(visits.employeeId, filter.employeeId), inArray(visits.id, onTeam)));
   }
 
   // Nome, endereço, coordenadas e sistemas pertencem à empresa; só as colunas da visita são gravadas.
@@ -48,14 +50,20 @@ export class DrizzleVisitRepository implements VisitRepository {
       description: visit.description ?? null,
       attendants: visit.attendants ?? null,
       photos: visit.photos ?? null,
+      reschedules: visit.reschedules ?? null,
       finishedAt: toDate(visit.finishedAt),
       lastFinishOperationId: visit.lastFinishOperationId ?? null,
     };
     const { id, ...fields } = row;
-    await this.db
-      .insert(visits)
-      .values(row)
-      .onConflictDoUpdate({ target: visits.id, set: { ...fields, updatedAt: new Date() } });
+    const team = assignedEmployeeIds(visit).map((employeeId, position) => ({ visitId: visit.id, employeeId, position }));
+    await this.db.transaction(async (tx) => {
+      await tx
+        .insert(visits)
+        .values(row)
+        .onConflictDoUpdate({ target: visits.id, set: { ...fields, updatedAt: new Date() } });
+      await tx.delete(visitEmployees).where(eq(visitEmployees.visitId, visit.id));
+      await tx.insert(visitEmployees).values(team);
+    });
     return (await this.findById(visit.id))!;
   }
 
@@ -74,10 +82,20 @@ export class DrizzleVisitRepository implements VisitRepository {
       .where(inArray(clientSystems.clientId, [...new Set(rows.map((row) => row.client.id))]))
       .orderBy(asc(clientSystems.name));
 
+    const team = await this.db
+      .select()
+      .from(visitEmployees)
+      .where(inArray(visitEmployees.visitId, rows.map((row) => row.visit.id)))
+      .orderBy(asc(visitEmployees.position));
+
     return rows.map(({ visit, client }) => ({
       id: visit.id,
       clientId: visit.clientId,
       employeeId: visit.employeeId,
+      employeeIds: assignedEmployeeIds({
+        employeeId: visit.employeeId,
+        employeeIds: team.filter((member) => member.visitId === visit.id).map((member) => member.employeeId),
+      }),
       status: visit.status,
       clientName: client.name,
       clientAddress: client.address,
@@ -98,6 +116,7 @@ export class DrizzleVisitRepository implements VisitRepository {
       description: visit.description ?? undefined,
       attendants: visit.attendants ?? undefined,
       photos: visit.photos ?? undefined,
+      reschedules: visit.reschedules ?? undefined,
       finishedAt: toIso(visit.finishedAt),
       lastFinishOperationId: visit.lastFinishOperationId ?? undefined,
     }));

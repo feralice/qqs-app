@@ -1,9 +1,9 @@
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 import type { Database } from "../db/database.js";
 import { users } from "../db/schema.js";
-import type { UserRepository } from "../../application/auth/ports.js";
-import type { User } from "../../domain/auth/user.js";
+import type { EmployeeAdminRepository } from "../../application/auth/ports.js";
+import { EmailAlreadyRegisteredError, type User } from "../../domain/auth/user.js";
 
 function toUser(row: typeof users.$inferSelect): User {
   return {
@@ -16,7 +16,7 @@ function toUser(row: typeof users.$inferSelect): User {
   };
 }
 
-export class DrizzleUserRepository implements UserRepository {
+export class DrizzleUserRepository implements EmployeeAdminRepository {
   constructor(private readonly db: Database) {}
 
   async findByEmail(email: string): Promise<User | undefined> {
@@ -36,6 +36,30 @@ export class DrizzleUserRepository implements UserRepository {
 
   async save(user: User): Promise<void> {
     const { id, ...fields } = user;
-    await this.db.insert(users).values(user).onConflictDoUpdate({ target: users.id, set: fields });
+    await this.mapDuplicateEmail(() => this.db.insert(users).values(user).onConflictDoUpdate({ target: users.id, set: fields }));
+  }
+
+  async updateActiveEmployee(id: string, profile: Pick<User, "name" | "email">): Promise<User | undefined> {
+    const [row] = await this.mapDuplicateEmail(() => this.db.update(users).set(profile)
+      .where(and(eq(users.id, id), eq(users.role, "employee"), eq(users.active, true))).returning());
+    return row && toUser(row);
+  }
+
+  async deactivateEmployee(id: string): Promise<boolean> {
+    const [row] = await this.db.update(users).set({ active: false })
+      .where(and(eq(users.id, id), eq(users.role, "employee"))).returning({ id: users.id });
+    return Boolean(row);
+  }
+
+  private async mapDuplicateEmail<T>(operation: () => PromiseLike<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch (error) {
+      const cause = error instanceof Error && error.cause ? error.cause : error;
+      if (typeof cause === "object" && cause && "code" in cause && cause.code === "23505") {
+        throw new EmailAlreadyRegisteredError();
+      }
+      throw error;
+    }
   }
 }

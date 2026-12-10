@@ -18,6 +18,7 @@ for (const path of ["/admin/history", "/admin/history.csv"]) {
       const api = new ApiRouter({ authenticated: [], supervisor: [] });
       registerAdminRoutes(api, {
         visits, employees: { list: async () => [] }, idempotency: new InMemoryIdempotencyStore(),
+    users: { findById: async () => undefined },
         exporter: new CsvExporter(), clock: { now: () => new Date("2040-02-03T23:59:00.000Z") },
       });
       const app = express();

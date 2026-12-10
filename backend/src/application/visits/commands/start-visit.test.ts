@@ -120,3 +120,9 @@ test("startVisit refuses to reopen a completed visit", async () => {
     /visit already finished/,
   );
 });
+
+test("an arrival operation id already used by another visit is refused", async () => {
+  const { OperationIdReusedError } = await import("../../../domain/visits/visit.js");
+  const repository = repositoryWith({ id: "visit-other", clientId: "client-1", employeeId: "employee-1", status: "in_progress", lastStartOperationId: base.operationId });
+  await assert.rejects(startVisit(repository, base), OperationIdReusedError);
+});

@@ -151,23 +151,33 @@ test("POST /visits allows a technician to create a visit assigned to themselves"
   assert.equal(response._getJSONData().clientName, "Gases da Amazônia");
 });
 
-test("POST /admin/visits/:id/reschedule allows supervisor to change the schedule idempotently", async () => {
+test("POST /visits/:id/reschedule lets a supervisor change the schedule idempotently", async () => {
   const app = await createTestApp();
   const token = await login(app, "supervisor");
   const options = {
     method: "POST" as const,
-    url: "/admin/visits/visit-001/reschedule",
+    url: "/visits/visit-001/reschedule",
     headers: { authorization: `Bearer ${token}` },
-    body: { operationId: "admin-reschedule-1", scheduledFor: "2026-09-28T10:00:00.000Z" },
+    body: { operationId: "admin-reschedule-1", scheduledFor: "2026-09-28T10:00:00.000Z", reason: "Equipe sem carro" },
   };
 
   const first = await call(app, options);
   const second = await call(app, options);
 
   assert.equal(first.statusCode, 200);
-  assert.equal(second.statusCode, 200);
   assert.deepEqual(second._getJSONData(), first._getJSONData());
   assert.equal(first._getJSONData().scheduledFor, "2026-09-28T10:00:00.000Z");
+  assert.equal(first._getJSONData().reschedules.length, 1);
+});
+
+test("the removed admin reschedule route no longer exists", async () => {
+  const app = await createTestApp();
+  const token = await login(app, "supervisor");
+  const response = await call(app, {
+    method: "POST", url: "/admin/visits/visit-001/reschedule", headers: { authorization: `Bearer ${token}` },
+    body: { operationId: "x", scheduledFor: "2026-09-28T10:00:00.000Z" },
+  });
+  assert.equal(response.statusCode, 404);
 });
 
 test("GET /admin/dashboard returns the supervisor summary", async () => {
@@ -284,4 +294,57 @@ test("POST /visits replay with another technician's visit id reveals nothing", a
 
   assert.equal(response.statusCode, 404);
   assert.equal(response._getJSONData().clientName, undefined);
+});
+
+test("a supervisor schedules a team and each technician sees the visit", async () => {
+  const app = await createTestApp();
+  const boss = await login(app, "supervisor");
+  const created = await call(app, {
+    method: "POST",
+    url: "/visits",
+    headers: { authorization: `Bearer ${boss}` },
+    body: { id: "visit-team", clientId: "client-001", employeeIds: ["employee-001", "employee-002"], scheduledFor: "2026-10-05T13:00:00.000Z" },
+  });
+
+  assert.equal(created.statusCode, 201);
+  assert.deepEqual(created._getJSONData().employeeIds, ["employee-001", "employee-002"]);
+  assert.equal(created._getJSONData().employeeId, "employee-001");
+
+  const tech = await login(app, "employee");
+  const list = await call(app, { method: "GET", url: "/visits", headers: { authorization: `Bearer ${tech}` } });
+  assert.ok(list._getJSONData().items.some((item: { id: string }) => item.id === "visit-team"));
+});
+
+test("POST /visits/:id/reschedule lets the technician move a visit with a reason", async () => {
+  const app = await createTestApp();
+  const token = await login(app, "employee");
+  const body = { operationId: "op-reschedule-1", scheduledFor: "2026-11-02T13:00:00.000Z", reason: "Cliente em reunião" };
+  const first = await call(app, { method: "POST", url: "/visits/visit-001/reschedule", headers: { authorization: `Bearer ${token}` }, body });
+  const again = await call(app, { method: "POST", url: "/visits/visit-001/reschedule", headers: { authorization: `Bearer ${token}` }, body });
+
+  assert.equal(first.statusCode, 200);
+  assert.equal(first._getJSONData().scheduledFor, "2026-11-02T13:00:00.000Z");
+  assert.equal(first._getJSONData().reschedules[0].reason, "Cliente em reunião");
+  assert.equal(again._getJSONData().reschedules.length, 1);
+});
+
+test("POST /visits/:id/reschedule rejects an empty reason and a started visit", async () => {
+  const app = await createTestApp();
+  const token = await login(app, "employee");
+  const headers = { authorization: `Bearer ${token}` };
+  const noReason = await call(app, { method: "POST", url: "/visits/visit-001/reschedule", headers, body: { operationId: "op-r-2", scheduledFor: "2026-11-02T13:00:00.000Z", reason: "  " } });
+  assert.equal(noReason.statusCode, 400);
+
+  await call(app, { method: "POST", url: "/visits/visit-001/start", headers, body: { operationId: "op-start-r", arrivedAt: "2026-09-20T12:00:00.000Z", location: { latitude: -3.102, longitude: -60.0251, accuracy: 10 } } });
+  const started = await call(app, { method: "POST", url: "/visits/visit-001/reschedule", headers, body: { operationId: "op-r-3", scheduledFor: "2026-11-02T13:00:00.000Z", reason: "Imprevisto" } });
+  assert.equal(started.statusCode, 409);
+});
+
+test("POST /visits/:id/reschedule hides other technicians' visits", async () => {
+  const app = await createTestApp();
+  const boss = await login(app, "supervisor");
+  await call(app, { method: "POST", url: "/visits", headers: { authorization: `Bearer ${boss}` }, body: { id: "visit-other", clientId: "client-001", employeeId: "employee-002", scheduledFor: "2026-10-05T13:00:00.000Z" } });
+  const tech = await login(app, "employee");
+  const response = await call(app, { method: "POST", url: "/visits/visit-other/reschedule", headers: { authorization: `Bearer ${tech}` }, body: { operationId: "op-r-4", scheduledFor: "2026-11-02T13:00:00.000Z", reason: "Teste" } });
+  assert.equal(response.statusCode, 404);
 });

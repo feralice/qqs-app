@@ -101,3 +101,34 @@ test("without a date the visit is scheduled for now", async () => {
 
   assert.equal(visit.scheduledFor, "2026-10-05T13:00:00.000Z");
 });
+
+test("a supervisor assigns a team: the first technician is responsible and all are validated", async () => {
+  const { visit } = await createVisit(deps(), { actor: supervisor, clientId: client.id, employeeIds: ["tech-2", "tech-1", "tech-2"] });
+
+  assert.equal(visit.employeeId, "tech-2");
+  assert.deepEqual(visit.employeeIds, ["tech-2", "tech-1"]);
+});
+
+test("a single employeeId still creates a team of one", async () => {
+  const { visit } = await createVisit(deps(), { actor: supervisor, clientId: client.id, employeeId: "tech-1" });
+
+  assert.deepEqual(visit.employeeIds, ["tech-1"]);
+});
+
+test("rejects a team with an inactive or unknown technician", async () => {
+  await assert.rejects(
+    createVisit(deps(), { actor: supervisor, clientId: client.id, employeeIds: ["tech-1", "gone"] }),
+    EmployeeNotFoundError,
+  );
+  await assert.rejects(
+    createVisit(deps(), { actor: supervisor, clientId: client.id, employeeIds: ["tech-1", "ghost"] }),
+    EmployeeNotFoundError,
+  );
+  await assert.rejects(createVisit(deps(), { actor: supervisor, clientId: client.id, employeeIds: [] }), EmployeeNotFoundError);
+});
+
+test("a technician cannot add colleagues to their own visit", async () => {
+  const { visit } = await createVisit(deps(), { actor: technician, clientId: client.id, employeeIds: ["tech-2"] });
+
+  assert.deepEqual(visit.employeeIds, ["tech-1"]);
+});

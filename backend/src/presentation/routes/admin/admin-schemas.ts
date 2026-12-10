@@ -17,8 +17,13 @@ export const HistoryQuery = z
     status: z.enum(["assigned", "in_progress", "completed"]).optional(),
   });
 
-export const RescheduleBody = z.object({ scheduledFor: isoDateTime, operationId });
-export const ReassignBody = z.object({ employeeId: z.string().min(1), operationId });
+export const ReassignBody = z
+  .object({
+    employeeId: z.string().min(1).max(128).optional(),
+    employeeIds: z.array(z.string().min(1).max(128)).min(1).max(20).optional().describe("Nova equipe; o primeiro é o responsável."),
+    operationId,
+  })
+  .refine((body) => body.employeeId || body.employeeIds, { message: "employeeId or employeeIds is required" });
 export const ResolveAlertBody = z.object({ operationId });
 
 export const DashboardSchema = z

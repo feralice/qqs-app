@@ -40,7 +40,20 @@ export function validateClientRecord(record: ClientRecord): ClientRecord {
   if (!Number.isInteger(record.radiusMeters) || record.radiusMeters <= 0) {
     throw new InvalidClientError("radius must be a positive integer in meters");
   }
-  return { ...record, name, address, cnpj: normalizeCnpj(record.cnpj) };
+  const products = record.products?.map((product) => {
+    const productName = product.name.trim();
+    if (!productName || !Number.isFinite(product.liters) || product.liters < 0) {
+      throw new InvalidClientError("product name and a nonnegative quantity in liters are required");
+    }
+    return { name: productName, liters: product.liters };
+  });
+  if (products && new Set(products.map((product) => product.name.toLowerCase())).size !== products.length) {
+    throw new InvalidClientError("duplicate product name");
+  }
+  if (record.photo && (record.photo.length > 450_000 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(record.photo))) {
+    throw new InvalidClientError("photo must be a JPEG under 330 KB");
+  }
+  return { ...record, name, address, cnpj: normalizeCnpj(record.cnpj), ...(products === undefined ? {} : { products }) };
 }
 
 export function validateClientSystem(input: AddClientSystemRequest): AddClientSystemRequest {

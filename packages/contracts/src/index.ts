@@ -69,6 +69,8 @@ export type ClientSystem = {
   type: string;
 };
 
+export type ClientProductStock = { name: string; liters: number };
+
 export type ClientSummary = {
   id: ClientId;
   name: string;
@@ -79,6 +81,8 @@ export type ClientSummary = {
   radiusMeters: number;
   active: boolean;
   systems: ClientSystem[];
+  products?: ClientProductStock[];
+  photo?: string | null;
 };
 
 export type CreateClientRequest = {
@@ -89,6 +93,8 @@ export type CreateClientRequest = {
   longitude: number;
   radiusMeters: number;
   systems?: Array<{ name: string; type: string }>;
+  products?: ClientProductStock[];
+  photo?: string | null;
 };
 
 export type UpdateClientRequest = Partial<Omit<CreateClientRequest, "systems">> & {
@@ -129,6 +135,7 @@ export type VisitSummary = {
   id: VisitId;
   clientId: ClientId;
   employeeId?: UserId;
+  employeeIds?: UserId[];
   clientName: string;
   scheduledFor: string;
   status: VisitStatus;
@@ -159,6 +166,7 @@ export type VisitDetails = VisitSummary & {
   description?: string;
   attendants?: EmployeeSummary[];
   photos?: VisitPhoto[];
+  reschedules?: VisitReschedule[];
   finishedAt?: string;
   syncStatus: SyncStatus;
 };
@@ -171,6 +179,20 @@ export type StartVisitRequest = {
 };
 
 export type StartVisitResponse = VisitDetails;
+
+export type VisitReschedule = {
+  from?: string;
+  to: string;
+  reason: string;
+  byUserId: UserId;
+  at: string;
+};
+
+export type RescheduleVisitRequest = {
+  operationId: OperationId;
+  scheduledFor: string;
+  reason: string;
+};
 
 export type FinishVisitRequest = {
   operationId: OperationId;
@@ -187,7 +209,9 @@ export type FinishVisitResponse = VisitDetails;
 export type CreateVisitRequest = {
   id?: VisitId;
   clientId: ClientId;
+  // Técnico responsável. Com `employeeIds`, vale o primeiro da lista.
   employeeId?: UserId;
+  employeeIds?: UserId[];
   scheduledFor: string;
 };
 

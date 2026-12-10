@@ -1,0 +1,1 @@
+CREATE INDEX "visit_employees_employee_idx" ON "visit_employees" USING btree ("employee_id");

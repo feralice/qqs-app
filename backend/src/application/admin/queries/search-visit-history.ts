@@ -1,6 +1,6 @@
 import type { VisitStatus } from "@qqs/contracts";
 
-import type { Visit } from "../../../domain/visits/visit.js";
+import { assignedEmployeeIds, type Visit } from "../../../domain/visits/visit.js";
 
 export type VisitHistoryRepository = { list(): Promise<Visit[]> };
 
@@ -22,7 +22,7 @@ export async function searchVisitHistory(
   const to = `${filters.to}T23:59:59.999Z`;
   const items = (await repository.list())
     .filter((visit) => Boolean(visit.scheduledFor && visit.scheduledFor >= from && visit.scheduledFor <= to))
-    .filter((visit) => !filters.employeeId || visit.employeeId === filters.employeeId)
+    .filter((visit) => !filters.employeeId || assignedEmployeeIds(visit).includes(filters.employeeId))
     .filter((visit) => !filters.status || visit.status === filters.status)
     .filter((visit) => !filters.clientId || visit.clientId === filters.clientId)
     .sort((a, b) => (b.scheduledFor ?? "").localeCompare(a.scheduledFor ?? ""));

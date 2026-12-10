@@ -19,6 +19,8 @@ export async function createClient(
     longitude: input.longitude,
     radiusMeters: input.radiusMeters,
     active: true,
+    products: input.products,
+    photo: input.photo,
   });
   const systems = (input.systems ?? []).map(validateClientSystem);
   assertUniqueSystemNames(systems.map((system) => system.name));

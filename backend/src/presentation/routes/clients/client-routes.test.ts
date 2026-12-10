@@ -100,3 +100,30 @@ test("creating a company with an existing id does not overwrite it", async () =>
   const original = await authedCall(app, admin, { method: "GET", url: "/clients/client-001" });
   assert.equal(original._getJSONData().name, "Gases da Amazônia");
 });
+
+test("companies keep separate editable stock in liters", async () => {
+  const app = await createTestApp();
+  const token = await login(app, "supervisor");
+  const products = [{ name: "Inibidor", liters: 12.5 }];
+  const created = await authedCall(app, token, {
+    method: "POST",
+    url: "/clients",
+    body: { name: "Empresa de estoque", cnpj: "00.000.000/0001-91", address: "Manaus", latitude: -3, longitude: -60, radiusMeters: 200, products },
+  });
+  assert.equal(created.statusCode, 201);
+  const client = created._getJSONData();
+  assert.deepEqual(client.products, products);
+  const edited = await authedCall(app, token, {
+    method: "PATCH",
+    url: `/clients/${client.id}`,
+    body: { products: [{ name: "Inibidor", liters: 0 }], photo: null },
+  });
+  assert.equal(edited.statusCode, 200);
+  assert.deepEqual(edited._getJSONData().products, [{ name: "Inibidor", liters: 0 }]);
+  const invalid = await authedCall(app, token, {
+    method: "PATCH",
+    url: `/clients/${client.id}`,
+    body: { products: [{ name: "Inibidor", liters: -1 }], photo: "https://example.test/photo.jpg" },
+  });
+  assert.equal(invalid.statusCode, 400);
+});

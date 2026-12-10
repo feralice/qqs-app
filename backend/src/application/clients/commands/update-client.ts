@@ -15,6 +15,11 @@ export async function updateClient(
     throw new InvalidClientError("active must be a boolean");
   }
   await ensureCnpjAvailable(repository, record.cnpj, id);
-  await repository.save(record);
+  const changes = { ...input };
+  if (input.name !== undefined) changes.name = record.name;
+  if (input.cnpj !== undefined) changes.cnpj = record.cnpj;
+  if (input.address !== undefined) changes.address = record.address;
+  if (input.products !== undefined) changes.products = record.products;
+  await repository.save(record, changes);
   return requireClient(repository, id);
 }

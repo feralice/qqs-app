@@ -1,7 +1,7 @@
 import type { EmployeeSummary } from "@qqs/contracts";
 
 import type { Column, TabularExporter } from "../../common/tabular-exporter.js";
-import type { Visit } from "../../../domain/visits/visit.js";
+import { assignedEmployeeIds, type Visit } from "../../../domain/visits/visit.js";
 import { searchVisitHistory, type VisitHistoryFilters, type VisitHistoryRepository } from "./search-visit-history.js";
 
 const statusLabel: Record<Visit["status"], string> = {
@@ -25,7 +25,7 @@ export async function exportVisitHistory(
   const columns: Column<Visit>[] = [
     { header: "Agendada para", value: (visit) => visit.scheduledFor },
     { header: "Empresa", value: (visit) => visit.clientName ?? visit.clientId },
-    { header: "Técnico", value: (visit) => names.get(visit.employeeId) ?? visit.employeeId },
+    { header: "Técnico", value: (visit) => assignedEmployeeIds(visit).map((id) => names.get(id) ?? id).join(", ") },
     { header: "Status", value: (visit) => statusLabel[visit.status] },
     { header: "Check-in", value: (visit) => visit.arrivedAt },
     { header: "Distância (m)", value: (visit) => visit.arrivalDistanceMeters },

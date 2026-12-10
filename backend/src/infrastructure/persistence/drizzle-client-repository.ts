@@ -28,7 +28,11 @@ export class DrizzleClientRepository implements ClientRepository {
     return this.select(conditions.length ? and(...conditions) : undefined);
   }
 
-  async save(client: ClientRecord): Promise<void> {
+  async save(client: ClientRecord, changes?: Partial<ClientRecord>): Promise<void> {
+    if (changes) {
+      await this.db.update(clients).set({ ...changes, updatedAt: new Date() }).where(eq(clients.id, client.id));
+      return;
+    }
     const { id, ...fields } = client;
     await this.db
       .insert(clients)
@@ -59,6 +63,8 @@ export class DrizzleClientRepository implements ClientRepository {
       longitude: row.longitude,
       radiusMeters: row.radiusMeters,
       active: row.active,
+      ...(row.products === null ? {} : { products: row.products }),
+      ...(row.photo === null ? {} : { photo: row.photo }),
       systems: systems
         .filter((system) => system.clientId === row.id)
         .map(({ id, clientId, name, type }) => ({ id, clientId, name, type })),
