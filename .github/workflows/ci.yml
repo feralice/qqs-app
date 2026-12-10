@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Tipos, testes e migrações
+    name: Verificação completa
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -27,16 +27,10 @@ jobs:
           cache: npm
       - name: Instalar dependências do lockfile
         run: npm ci
-      - name: Conferir tipos nos três projetos
-        run: npm run typecheck:all
-      - name: Verificar histórico de migrações
-        run: npm run db:check --workspace=@qqs/backend
-      - name: Testar contratos
-        run: npm test --workspace=@qqs/contracts
+      - name: Verificar tipos, lint, arquitetura, migrações e testes
+        run: npm run verify:fast
       - name: Testar backend com cobertura
         run: npm run test:coverage --workspace=@qqs/backend | tee backend-coverage.txt
-      - name: Testar frontend
-        run: npm test --workspace=@qqs/frontend
       - name: Guardar relatório de cobertura
         if: always()
         uses: actions/upload-artifact@v4

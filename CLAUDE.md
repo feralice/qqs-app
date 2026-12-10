@@ -61,6 +61,8 @@ npm test --workspace=@qqs/backend
 npm test --workspace=@qqs/frontend
 npm run test:coverage --workspace=@qqs/backend
 npm run db:check --workspace=@qqs/backend
+npm run lint
+npm run verify
 ```
 
 Após mudar `backend/src/infrastructure/db/schema.ts`, execute `npm run db:generate --workspace=@qqs/backend`, revise o SQL e teste as migrações. `db:check` não detecta sozinho divergência entre schema TypeScript e SQL. Não editar migrações já aplicadas para esconder uma alteração.
@@ -68,7 +70,7 @@ Após mudar `backend/src/infrastructure/db/schema.ts`, execute `npm run db:gener
 ## Convenções e trabalho com IA
 
 - Não commitar sem pedido explícito da dona do projeto. Nunca adicionar IA como coautora de commit.
-- Use português nos documentos e nos poucos comentários necessários; comentários devem explicar o porquê não óbvio.
+- Use português nos documentos. O código não leva comentários em português: prefira nomes claros, e comente em inglês só o porquê não óbvio.
 - O caractere Unicode U+2014 é proibido em textos, documentos e comentários. Reescreva com dois-pontos ou outra pontuação.
 - Em listas, varie a forma gramatical dos itens e evite começar todos com substantivos terminados em "-ção".
 - Commits, quando autorizados, seguem Conventional Commits, por exemplo `fix(admin): omitir filtros vazios no histórico`.
@@ -78,4 +80,4 @@ Após mudar `backend/src/infrastructure/db/schema.ts`, execute `npm run db:gener
 - Revise o diff completo, incluindo arquivos novos, antes de solicitar um commit. Informe verificações reais e pendências; não declare testes ou revisão visual que não executou.
 - Senhas, tokens e dados locais não devem aparecer em logs, fixtures reais ou arquivos versionados.
 
-O CI em `.github/workflows/ci.yml` usa Node 22 e `npm ci`, verifica os três projetos, testa os workspaces, confere migrações e guarda a cobertura do backend. ESLint ainda não está configurado; `lint` é apenas uma conferência de tipos.
+O CI em `.github/workflows/ci.yml` usa Node 22 e `npm ci`, roda `npm run verify:fast` (tipos, ESLint, regra de texto, migrações e testes dos workspaces) e guarda a cobertura do backend. Rode `npm run verify` antes de pedir commit. Hooks, comandos (`/verificar`, `/nova-rota`, `/revisar`) e subagentes de revisão ficam em `.claude/`; veja `docs/desenvolvimento/harness.md`.

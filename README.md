@@ -10,7 +10,8 @@ O projeto usa um monólito modular com Clean Architecture no backend. Casos de u
 
 - Login por e-mail e senha, cadastro de técnicos e refresh token com rotação.
 - Empresas com CNPJ validado, coordenadas, raio de atendimento e sistemas.
-- O técnico agenda, inicia e conclui visitas; fora do raio, o check-in exige justificativa.
+- Uma visita pode ter vários técnicos; o primeiro é o responsável. O técnico ou o supervisor reagenda visitas não iniciadas, com motivo, e o histórico fica registrado.
+- O técnico agenda, inicia e conclui visitas; fora do raio, o check-in exige justificativa. Fotos vêm da câmera ou da galeria e ficam no aparelho.
 - Supervisores consultam o painel e o histórico, exportam CSV e alteram agenda e responsável.
 - Dados locais e fila de operações mantêm o trabalho disponível offline. A API usa o id da visita e `operationId` nas retentativas.
 
@@ -24,7 +25,7 @@ Checklists por tipo de sistema, assinatura, PDF e armazenamento de fotos em serv
 | API | Node.js, Express 5, Zod 4, Pino, Swagger UI |
 | Banco | PostgreSQL, Drizzle ORM e PGlite no desenvolvimento |
 | Dados no aparelho | Expo SQLite; localStorage na versão web |
-| Qualidade | TypeScript strict, node:test, teste de arquitetura, GitHub Actions |
+| Qualidade | TypeScript strict, ESLint, node:test, testes de arquitetura e de jornada, GitHub Actions |
 
 ```mermaid
 flowchart LR
@@ -86,18 +87,16 @@ Com PostgreSQL, defina `DATABASE_URL` e `JWT_SECRET`. Veja as instruções e var
 ## Verificar o projeto
 
 ```bash
-npm run typecheck:all
-npm test
-npm run db:check --workspace=@qqs/backend
-npm run test:coverage --workspace=@qqs/backend
+npm run verify        # tipos, ESLint, regras de texto, migrações, testes e cobertura
+npm run verify:fast   # o mesmo, sem cobertura
 ```
 
-`typecheck:all` confere contracts, backend e frontend. `npm test` executa as suítes dos workspaces. Os testes de persistência usam PGlite em memória; não exigem um PostgreSQL externo. O script `lint` existente confere tipos e não executa ESLint.
+Cada etapa aparece com seu tempo. Os comandos individuais continuam disponíveis: `npm run typecheck:all`, `npm run lint`, `npm test` e `npm run db:check --workspace=@qqs/backend`. Os testes de persistência usam PGlite em memória; não exigem um PostgreSQL externo. Veja o [guia do harness](docs/desenvolvimento/harness.md).
 
-O CI repete essas verificações em pushes e pull requests. O relatório textual de cobertura do backend fica no artefato `backend-coverage`. `drizzle-kit check` confere a consistência do histórico de migrações; mudanças no schema também exigem gerar e revisar a migração SQL.
+O CI roda `verify:fast` em pushes e pull requests. O relatório textual de cobertura do backend fica no artefato `backend-coverage`. `drizzle-kit check` confere a consistência do histórico de migrações; mudanças no schema também exigem gerar e revisar a migração SQL.
 
 ## Decisões e contribuição
 
 As decisões de arquitetura estão em [docs/adr](docs/adr/README.md), incluindo limites da idempotência e a fonte única de schemas HTTP/OpenAPI. O [documento de arquitetura](docs/arquitetura/ARQ-001-qqs-app.md) descreve os componentes e o que ainda está planejado.
 
-Para ferramentas de IA, [CLAUDE.md](CLAUDE.md) reúne as regras do projeto, também referenciadas por [AGENTS.md](AGENTS.md).
+Para ferramentas de IA, [CLAUDE.md](CLAUDE.md) reúne as regras do projeto, também referenciadas por [AGENTS.md](AGENTS.md). Hooks, comandos e subagentes de revisão ficam em `.claude/` e estão descritos no [guia do harness](docs/desenvolvimento/harness.md).
