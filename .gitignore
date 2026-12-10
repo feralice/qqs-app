@@ -7,3 +7,6 @@ coverage/
 !.env.example
 *.log
 .data/
+
+# Material de marca do cliente (arquivos grandes, só locais)
+docs/marca/
