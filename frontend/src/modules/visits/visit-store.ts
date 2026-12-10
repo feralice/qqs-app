@@ -28,7 +28,6 @@ export class VisitStore {
     await this.persist();
   }
 
-  // Lista do servidor substitui o cache, menos as visitas que ainda têm operação na fila.
   async setAll(items: VisitDetails[], unsyncedIds: Iterable<string> = []): Promise<void> {
     const keep = new Set(unsyncedIds);
     const pendingLocal = [...this.visits.values()].filter((visit) => keep.has(visit.id));

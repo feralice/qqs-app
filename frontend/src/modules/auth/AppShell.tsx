@@ -3,13 +3,13 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useAuth } from "../../modules/auth/AuthContext";
-import { Avatar } from "./components/Avatar";
-import { BottomSheet } from "./components/BottomSheet";
-import { BrandTitle, WaterDecoration } from "./components/Brand";
-import { Button } from "./components/Button";
-import { MAX_CONTENT_WIDTH, useLayout } from "./layout/layout";
-import { theme } from "./theme";
+import { useAuth } from "./AuthContext";
+import { Avatar } from "../../shared/ui/components/Avatar";
+import { BottomSheet } from "../../shared/ui/components/BottomSheet";
+import { BrandTitle, WaterDecoration } from "../../shared/ui/components/Brand";
+import { Button } from "../../shared/ui/components/Button";
+import { MAX_CONTENT_WIDTH, useLayout } from "../../shared/ui/layout/layout";
+import { theme } from "../../shared/ui/theme";
 import { styles } from "./AppShell.styles";
 
 export function AppShell({ children, bottomInset = true }: { children?: ReactNode; bottomInset?: boolean }) {

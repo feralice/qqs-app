@@ -13,7 +13,6 @@ export class SyncQueue {
     private readonly storageKey = "sync-queue",
   ) {}
 
-  // Uma operação gravada como "syncing" significa que o app morreu no meio do envio.
   static async open(storage: KeyValueStorage, storageKey = "sync-queue"): Promise<SyncQueue> {
     const queue = new SyncQueue(storage, storageKey);
     const raw = await storage.getItem(storageKey);
@@ -63,7 +62,6 @@ export class SyncQueue {
     return this.operations.get(operationId);
   }
 
-  // Um envio por vez; chamadas concorrentes esperam o envio em andamento.
   process(processor: OperationProcessor): Promise<void> {
     this.running ??= this.run(processor).finally(() => {
       this.running = undefined;
@@ -71,8 +69,6 @@ export class SyncQueue {
     return this.running;
   }
 
-  // Falha de rede para tudo (a ordem importa: check-out depois do check-in).
-  // Recusa definitiva do servidor separa a operação e bloqueia só a mesma visita.
   private async run(processor: OperationProcessor): Promise<void> {
     const blocked = new Set(this.rejected().map((operation) => operation.entityId));
     for (const operation of this.pending()) {

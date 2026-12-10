@@ -1,7 +1,6 @@
 export type PhotoSource = "camera" | "gallery";
 export type PhotoPickResult = { status: "picked"; uri: string } | { status: "cancelled" } | { status: "denied" };
 
-// Import tardio: o módulo nativo só é carregado quando alguém toca em adicionar foto.
 export async function pickPhotoFromDevice(source: PhotoSource): Promise<PhotoPickResult> {
   const ImagePicker = await import("expo-image-picker");
   const permission = source === "camera"

@@ -9,7 +9,6 @@ function randomBytes(): Uint8Array {
   return bytes;
 }
 
-// Hermes nem sempre expõe crypto.randomUUID; o id precisa existir offline (RF-042).
 export function createLocalId(): string {
   if (globalThis.crypto?.randomUUID) {
     return globalThis.crypto.randomUUID();

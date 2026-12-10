@@ -2,7 +2,7 @@ import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppShell } from "../../../src/shared/ui/AppShell";
+import { AppShell } from "../../../src/modules/auth/AppShell";
 import { theme } from "../../../src/shared/ui/theme";
 
 type IconName = keyof typeof Ionicons.glyphMap;

@@ -1,4 +1,3 @@
-// Data e hora digitadas são do fuso do aparelho (Manaus, UTC-4), não UTC.
 export function toScheduledFor(date: string, time: string): string | undefined {
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
   const timeMatch = /^(\d{2}):(\d{2})$/.exec(time);

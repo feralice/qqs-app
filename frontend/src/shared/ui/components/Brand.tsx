@@ -24,7 +24,6 @@ export function BrandTitle({ subtitle = "Visitas técnicas" }: { subtitle?: stri
   );
 }
 
-// Formas translúcidas cor de água que decoram as faixas azuis sem depender de imagem.
 export function WaterDecoration() {
   return (
     <View pointerEvents="none" style={styles.decoration}>

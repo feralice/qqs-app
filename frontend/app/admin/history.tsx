@@ -5,7 +5,7 @@ import { AdminHistoryScreen, type AdminHistoryItem } from "../../src/modules/adm
 import { exportHistoryCsv } from "../../src/modules/admin/export-history";
 import { createAdminApi } from "../../src/modules/admin/admin-api";
 import { useAuth } from "../../src/modules/auth/AuthContext";
-import { AppShell } from "../../src/shared/ui/AppShell";
+import { AppShell } from "../../src/modules/auth/AppShell";
 
 function localDate(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, "0");

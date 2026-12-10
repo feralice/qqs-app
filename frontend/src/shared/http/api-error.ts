@@ -4,7 +4,6 @@ export class ApiError extends Error {
   }
 }
 
-// 4xx que repetir não resolve: o servidor recusou o conteúdo, não a conexão.
 export function isPermanentRejection(error: unknown): boolean {
   return (
     error instanceof ApiError &&

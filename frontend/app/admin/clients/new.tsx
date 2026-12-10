@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useAuth } from "../../../src/modules/auth/AuthContext";
 import { createClientApi } from "../../../src/modules/clients/client-api";
 import { ClientEditorScreen } from "../../../src/modules/clients/ClientEditorScreen";
-import { AppShell } from "../../../src/shared/ui/AppShell";
+import { AppShell } from "../../../src/modules/auth/AppShell";
 
 export default function NewClient() {
   const router = useRouter();

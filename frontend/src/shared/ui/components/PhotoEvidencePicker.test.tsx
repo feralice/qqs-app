@@ -14,7 +14,7 @@ test("PhotoEvidencePicker renders photos and allows removing and caption updates
       takenAt: "2026-09-22T14:00:00.000Z",
     },
   ];
-  let removedId = "";
+  const removed: string[] = [];
 
   let tree: ReturnType<typeof create>;
   act(() => {
@@ -23,7 +23,7 @@ test("PhotoEvidencePicker renders photos and allows removing and caption updates
         photos,
         onAddPhoto: () => {},
         onRemovePhoto: (id: string) => {
-          removedId = id;
+          removed.push(id);
         },
         onUpdateCaption: () => {},
       }),
@@ -33,6 +33,9 @@ test("PhotoEvidencePicker renders photos and allows removing and caption updates
   const output = JSON.stringify(tree!.toJSON());
   assert.ok(output.includes("Torre 1 antes do tratamento"), "Deve exibir a legenda");
   assert.ok(output.includes("Fotos e Evidências"), "Deve exibir o título da seção");
+
+  act(() => tree!.root.findByProps({ accessibilityLabel: "Remover foto" }).props.onPress());
+  assert.deepEqual(removed, ["photo-001"]);
 });
 
 test("PhotoEvidencePicker adds the photo returned by the camera and the gallery", async () => {

@@ -12,7 +12,6 @@ export type AddressParts = {
 
 export const emptyAddress: AddressParts = { cep: "", street: "", number: "", complement: "", district: "", city: "", uf: "" };
 
-// O backend guarda o endereço como um texto só; montamos na ordem usual dos Correios.
 export function composeAddress(parts: AddressParts): string {
   const city = parts.city.trim();
   const uf = parts.uf.trim().toUpperCase();

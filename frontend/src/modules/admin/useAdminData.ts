@@ -8,7 +8,6 @@ import { createLocalId } from "../sync/local-id";
 import { createVisitApi } from "../visits/visit-api";
 import type { AdminScheduleDraft } from "./AdminScheduleModal";
 
-// Carrega visitas, técnicos e empresas do supervisor sempre que a aba ganha foco.
 export function useAdminData() {
   const { accessToken } = useAuth();
   const visitApi = useMemo(() => createVisitApi(accessToken), [accessToken]);

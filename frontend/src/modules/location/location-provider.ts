@@ -12,7 +12,6 @@ export type LocationProvider = {
 
 export const ARRIVAL_LOCATION_TIMEOUT_MS = 15_000;
 
-// Com permissão mas sem sinal (dentro da planta), o GPS pode nunca responder.
 export function withLocationTimeout(provider: LocationProvider, timeoutMs = ARRIVAL_LOCATION_TIMEOUT_MS): LocationProvider {
   return {
     getArrivalLocation() {

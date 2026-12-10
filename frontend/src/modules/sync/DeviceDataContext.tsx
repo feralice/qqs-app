@@ -33,7 +33,6 @@ export function DeviceDataProvider({
   return <DeviceDataContext.Provider value={data}>{children}</DeviceDataContext.Provider>;
 }
 
-// undefined sem login ou enquanto o armazenamento local ainda está abrindo.
 export function useDeviceData(): DeviceData | undefined {
   return useContext(DeviceDataContext);
 }

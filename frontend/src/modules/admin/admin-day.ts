@@ -20,7 +20,6 @@ export function countByDate(visits: VisitDetails[]): Record<string, number> {
   return counts;
 }
 
-// Resumo calculado no aparelho, usado quando a API do painel ainda não respondeu.
 export function buildDaySummary(
   visits: VisitDetails[],
   employees: EmployeeSummary[],

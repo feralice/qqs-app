@@ -32,7 +32,6 @@ function RootNavigator() {
       return;
     }
 
-    // Admin e técnico têm áreas separadas dentro do mesmo app.
     if (user.role === "supervisor" && !onAdminScreen) {
       router.replace("/admin" as never);
       return;

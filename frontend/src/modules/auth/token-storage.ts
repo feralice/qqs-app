@@ -2,9 +2,6 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import type { AuthUser } from "@qqs/contracts";
 
-// Cofre seguro do dispositivo (Keychain no iOS, Keystore no Android).
-// Nunca guardar token em AsyncStorage puro: qualquer app no aparelho conseguiria ler.
-// expo-secure-store não existe na web; ali usamos localStorage como equivalente de dev.
 const store = Platform.OS === "web"
   ? {
       getItemAsync: async (key: string) => globalThis.localStorage?.getItem(key) ?? null,

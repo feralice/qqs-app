@@ -13,7 +13,6 @@ export function layoutFor(width: number): Layout {
     : { width, size: "regular", gutter: 16 };
 }
 
-// Permite que testes fixem a largura, já que o runner em Node não tem tela.
 export const LayoutWidthContext = createContext<number | undefined>(undefined);
 
 export function useLayout(): Layout {

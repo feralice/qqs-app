@@ -21,7 +21,6 @@ export type RescheduleSheetProps = {
   onConfirm: (input: { scheduledFor: string; reason: string }) => Promise<void> | void;
 };
 
-// Pensado para quem usa pouco o celular: motivos prontos para tocar, um campo de data com calendário e mensagens claras.
 export function RescheduleSheet({ visible, currentDate, onClose, onConfirm }: RescheduleSheetProps) {
   const base = currentDate ? new Date(currentDate) : new Date();
   const [date, setDate] = useState(() => localDateString(base));

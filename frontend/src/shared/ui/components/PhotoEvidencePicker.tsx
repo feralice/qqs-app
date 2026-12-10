@@ -3,7 +3,7 @@ import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { VisitPhoto } from "@qqs/contracts";
 
-import { pickPhotoFromDevice, type PhotoPickResult, type PhotoSource } from "../../../modules/visits/photo-source";
+import { pickPhotoFromDevice, type PhotoPickResult, type PhotoSource } from "../../device/photo-source";
 import { theme } from "../theme";
 import { styles } from "./PhotoEvidencePicker.styles";
 
@@ -13,7 +13,6 @@ export type PhotoEvidencePickerProps = {
   onRemovePhoto: (photoId: string) => void;
   onUpdateCaption: (photoId: string, caption: string) => void;
   editable?: boolean;
-  // Injetável para teste; por padrão abre a câmera ou a galeria do aparelho.
   pickPhoto?: (source: PhotoSource) => Promise<PhotoPickResult>;
 };
 

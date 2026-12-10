@@ -25,7 +25,6 @@ type SyncStorage = {
   removeItem(key: string): void;
 };
 
-// Sem localStorage (renderização no servidor do expo-router) cai para memória.
 export function createBrowserKeyValueStorage(storage: SyncStorage | undefined): KeyValueStorage {
   if (!storage) return createMemoryKeyValueStorage();
   return {

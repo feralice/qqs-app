@@ -9,8 +9,6 @@ export type ArrivalEvaluation = {
   outsideRadius: boolean;
 };
 
-// Mesma regra do backend (evaluateRadius): sem GPS conta como fora do raio.
-// Visita antiga sem coordenadas da empresa não bloqueia o check-in.
 export async function evaluateArrival(
   provider: LocationProvider,
   clientLocation: ClientLocation | undefined,

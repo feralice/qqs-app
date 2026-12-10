@@ -94,7 +94,6 @@ L.marker(point).addTo(map).bindPopup(${JSON.stringify(clientName ?? "Local da vi
       {/* Embedded Map Container */}
       <View style={styles.mapContainer}>
         {Platform.OS === "web" ? (
-          // @ts-ignore - iframe for React Native Web
           <iframe
             title="Mapa de localização da visita"
             src={googleEmbedUrl}

@@ -11,7 +11,6 @@ export default function AdminClients() {
   const api = useMemo(() => createClientApi(accessToken), [accessToken]);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // A aba continua montada ao abrir o editor; recarrega a lista quando volta o foco.
   useFocusEffect(useCallback(() => setReloadKey((value) => value + 1), []));
 
   return (

@@ -49,7 +49,6 @@ export function VisitDetailsScreen({
   const [loading, setLoading] = useState(false);
   const [rescheduling, setRescheduling] = useState(false);
   const [pendingArrival, setPendingArrival] = useState<ArrivalEvaluation>();
-  // Estado do React só muda no próximo render; a trava precisa valer já no segundo toque.
   const busy = useRef(false);
 
   // States for service execution
@@ -75,7 +74,6 @@ export function VisitDetailsScreen({
           if (items && items.length > 0) setEmployees(items);
         })
         .catch(() => {
-          // Mantém colaboradores padrão em caso de indisponibilidade de rede
         });
     }
   }, [api, availableEmployees]);

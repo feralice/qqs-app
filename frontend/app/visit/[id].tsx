@@ -3,7 +3,7 @@ import { ActivityIndicator, Text } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import type { VisitDetails } from "@qqs/contracts";
 
-import { AppShell } from "../../src/shared/ui/AppShell";
+import { AppShell } from "../../src/modules/auth/AppShell";
 import { useAuth } from "../../src/modules/auth/AuthContext";
 import { ExpoLocationProvider } from "../../src/modules/location/expo-location-provider";
 import { withLocationTimeout } from "../../src/modules/location/location-provider";

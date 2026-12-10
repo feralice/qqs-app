@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 
-import { AppShell } from "../src/shared/ui/AppShell";
+import { AppShell } from "../src/modules/auth/AppShell";
 import { useAuth } from "../src/modules/auth/AuthContext";
 import { createClientApi } from "../src/modules/clients/client-api";
 import { useDeviceData } from "../src/modules/sync/DeviceDataContext";

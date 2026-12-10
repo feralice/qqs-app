@@ -9,7 +9,7 @@ import type {
 import type { LocationProvider } from "../location/location-provider";
 import type { SyncQueue } from "../sync/sync-queue";
 import { syncPending, type SyncApi } from "../sync/sync-runner";
-import { VisitStore } from "./visit-store";
+import type { VisitStore } from "./visit-store";
 
 export type FinishVisitInput = {
   visitId: string;
@@ -83,7 +83,6 @@ export async function finishVisit(input: FinishVisitInput): Promise<{
     },
   });
 
-  // Envia pela fila: um check-in ainda pendente precisa chegar antes do check-out.
   await syncPending(input.queue, input.api).catch(() => undefined);
   if (input.queue.get(operationId)?.status !== "synced") {
     return { locationStatus: locationResult.status, syncStatus: "pending", visit: localUpdated };

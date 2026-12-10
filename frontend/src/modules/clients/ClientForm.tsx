@@ -17,7 +17,6 @@ import { withLocationTimeout, type LocationResult } from "../location/location-p
 import { composeAddress, emptyAddress, lookupCep as viaCep, type AddressParts } from "./address";
 import { styles } from "./ClientForm.styles";
 
-// Aceita vírgula decimal, como o técnico digita no teclado em português.
 export function parseDecimal(value: string): number | undefined {
   const text = value.trim().replace(",", ".");
   if (!/^-?\d+(\.\d+)?$/.test(text)) return undefined;
@@ -53,7 +52,6 @@ export function ClientForm({
   getLocation = readLocation,
   lookupCep = viaCep,
   geocode = geocodeWithExpo,
-  // A geocodificação do expo-location não existe na web.
   canGeocode = Platform.OS !== "web",
   focusStock = false,
 }: {
@@ -71,7 +69,6 @@ export function ClientForm({
 }) {
   const [name, setName] = useState(client?.name ?? "");
   const [cnpj, setCnpj] = useState(client?.cnpj ? formatCnpj(client.cnpj) : "");
-  // Empresas antigas têm o endereço num texto só; ele continua editável até a pessoa optar pelo CEP.
   const [mode, setMode] = useState<"parts" | "single">(client ? "single" : "parts");
   const [single, setSingle] = useState(client?.address ?? "");
   const [parts, setParts] = useState<AddressParts>(emptyAddress);

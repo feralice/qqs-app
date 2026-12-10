@@ -8,7 +8,6 @@ import { Badge } from "../../shared/ui/components/Badge";
 import { theme } from "../../shared/ui/theme";
 import { styles } from "./TechnicianPicker.styles";
 
-// `selectedIds` mantém a ordem de escolha: o primeiro é o técnico responsável.
 export function TechnicianPicker({
   employees,
   selectedIds,

@@ -65,7 +65,6 @@ test("VisitsScreen allows viewing all visits across dates", () => {
     );
   });
 
-  // Seletor "Dia | Todas"
   const allVisitsButton = tree!.root.findByProps({ accessibilityLabel: "Todas" });
   act(() => {
     allVisitsButton.props.onPress();

@@ -1,6 +1,5 @@
 import { Platform } from "react-native";
 
-// Paleta "Lagoa": azul para ação e navegação, água para destaque, branco nas superfícies.
 export const colors = {
   primary: "#0B6FB8",
   primaryDark: "#08528A",

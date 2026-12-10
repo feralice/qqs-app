@@ -5,7 +5,7 @@ import type { VisitDetails } from "@qqs/contracts";
 
 import { useAuth } from "../../src/modules/auth/AuthContext";
 import { createVisitApi } from "../../src/modules/visits/visit-api";
-import { AppShell } from "../../src/shared/ui/AppShell";
+import { AppShell } from "../../src/modules/auth/AppShell";
 import { Button } from "../../src/shared/ui/components/Button";
 import { Card } from "../../src/shared/ui/components/Card";
 import { Banner, EmptyState } from "../../src/shared/ui/components/Feedback";

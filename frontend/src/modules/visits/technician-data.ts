@@ -25,7 +25,6 @@ export type TechnicianSnapshot = {
 
 const CLIENTS_KEY = "all";
 
-// Envia a fila primeiro e só depois baixa a lista, para o servidor já conhecer o que foi feito offline.
 export async function refreshTechnicianData(
   deps: DeviceData & {
     visitApi: SyncApi & Pick<VisitApi, "listVisits">;
@@ -37,7 +36,6 @@ export async function refreshTechnicianData(
   let online = true;
   try {
     const items = await deps.visitApi.listVisits();
-    // Lido só depois da resposta: um check-in feito durante o download não pode ser sobrescrito.
     const unsyncedIds = [...deps.queue.pending(), ...deps.queue.rejected()].map((operation) => operation.entityId);
     await deps.store.setAll(items, unsyncedIds);
   } catch {

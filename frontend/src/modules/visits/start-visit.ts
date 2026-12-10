@@ -51,7 +51,6 @@ export async function startVisit(input: StartVisitInput): Promise<{ syncStatus: 
 
   await input.queue.enqueue({ operationId, entityId: input.visitId, type: "visit.start", payload: request });
 
-  // Envia pela fila: uma criação offline ainda pendente precisa chegar antes do check-in.
   await syncPending(input.queue, input.api).catch(() => undefined);
   if (input.queue.get(operationId)?.status !== "synced") {
     return { syncStatus: "pending" };

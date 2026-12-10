@@ -21,7 +21,6 @@ export function formatDisplayDate(value: string): string {
   return parts ? `${pad(parts.day)}/${pad(parts.month + 1)}/${parts.year}` : "Escolher data";
 }
 
-// Calendário próprio e em JS puro: funciona igual no celular e na web, sem módulo nativo.
 export function DateField({
   label,
   buttonLabel,
@@ -45,7 +44,6 @@ export function DateField({
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
   ];
 
-  // Semanas completas de 7 células, para a última linha manter as colunas alinhadas.
   const weeks: (number | undefined)[][] = [];
   for (let start = 0; start < cells.length; start += 7) {
     const week = cells.slice(start, start + 7);

@@ -22,7 +22,6 @@ export function VisitTimer({
   useEffect(() => {
     if (status !== "in_progress" || !arrivedAt) return;
 
-    // Recalcula a cada 1 segundo em tempo real
     const interval = setInterval(() => {
       setElapsedSeconds(calculateElapsed(arrivedAt, finishedAt));
     }, 1000);

@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
 
-import { theme } from "./theme";
+import { theme } from "../../shared/ui/theme";
 
 export const styles = StyleSheet.create({
   screen: { backgroundColor: theme.colors.background, flex: 1 },

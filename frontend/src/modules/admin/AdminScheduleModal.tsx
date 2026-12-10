@@ -16,7 +16,6 @@ export { toScheduledFor };
 
 export type AdminScheduleDraft = {
   client: ClientSummary;
-  // Equipe escolhida; o primeiro é o técnico responsável.
   employeeIds: string[];
   scheduledFor: string;
 };
@@ -45,7 +44,6 @@ export function AdminScheduleModal({
   const [date, setDate] = useState(localDateString);
   const [time, setTime] = useState("09:00");
 
-  // Técnico desativado ou removido da lista sai da seleção.
   useEffect(() => {
     setSelectedIds((current) => {
       const valid = current.filter((id) => employees.some((employee) => employee.id === id));
