@@ -13,7 +13,21 @@ if (config.seedDevelopmentData) {
 }
 
 const logger = createLogger();
-const server = createApp({ db, jwtSecret: config.jwtSecret, logger }).listen(config.port, config.host, () => {
+if (config.jwtSecretGenerated) {
+  logger.warn("JWT_SECRET ausente: segredo aleatório gerado, os tokens deixam de valer ao reiniciar");
+}
+if (config.seedDevelopmentData) {
+  logger.warn("Contas de desenvolvimento criadas pelo seed: não use este banco em produção");
+}
+const server = createApp({
+  db,
+  jwtSecret: config.jwtSecret,
+  logger,
+  corsOrigins: config.corsOrigins,
+  exposeApiDocs: config.exposeApiDocs,
+  trustProxy: config.trustProxy,
+  production: config.production,
+}).listen(config.port, config.host, () => {
   const host = config.host === "0.0.0.0" ? "localhost" : config.host;
   logger.info(`QQS backend listening on ${config.host}:${config.port} · docs em http://${host}:${config.port}/docs/`);
 });

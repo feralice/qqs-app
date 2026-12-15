@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { Pressable, Text } from "react-native";
-import { useRouter } from "expo-router";
+import { LIMITS } from "@qqs/contracts";
 
 import { Button } from "../../shared/ui/components/Button";
 import { TextField } from "../../shared/ui/components/TextField";
 import { useAuth } from "./AuthContext";
-import { styles } from "./LoginScreen.styles";
 import { AuthLayout } from "./AuthLayout";
 import { Banner } from "../../shared/ui/components/Feedback";
 
@@ -24,7 +22,6 @@ function loginErrorMessage(error: unknown): string {
 
 export function LoginScreen() {
   const { login } = useAuth();
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emailError, setEmailError] = useState<string>();
@@ -59,14 +56,6 @@ export function LoginScreen() {
     <AuthLayout
       title="Bem-vindo de volta"
       subtitle="Entre para ver suas visitas e a agenda da equipe."
-      footer={
-        <>
-          <Text style={styles.footerText}>Ainda não tem conta?</Text>
-          <Pressable accessibilityRole="button" onPress={() => router.push("/register" as never)} style={styles.footerLink}>
-            <Text style={styles.footerLinkText}>Criar conta</Text>
-          </Pressable>
-        </>
-      }
     >
       {formError && <Banner tone="danger" message={formError} />}
       <TextField
@@ -75,6 +64,7 @@ export function LoginScreen() {
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
+        maxLength={LIMITS.email}
         value={email}
         onChangeText={(value) => {
           setEmail(value);
@@ -87,6 +77,7 @@ export function LoginScreen() {
         label="Senha"
         icon="lock-closed-outline"
         secureTextEntry
+        maxLength={LIMITS.loginPassword}
         value={password}
         onChangeText={(value) => {
           setPassword(value);

@@ -30,6 +30,7 @@ export type RouteInput<Body extends z.ZodType, Query extends z.ZodType, A extend
   body: z.output<Body>;
   query: z.output<Query>;
   params: Record<string, string>;
+  ip: string;
   auth: A extends "public" ? undefined : Actor;
 };
 
@@ -69,6 +70,7 @@ export class ApiRouter {
         body: parse(spec.body, request.body, "body"),
         query: parse(spec.query, request.query, "query"),
         params: request.params as Record<string, string>,
+        ip: request.ip ?? request.socket?.remoteAddress ?? "unknown",
         auth: request.auth,
       } as RouteInput<Body, Query, A>;
       await handler(input, response);

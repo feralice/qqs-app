@@ -22,25 +22,33 @@ export async function refresh(
   },
   input: RefreshInput,
 ): Promise<RefreshResult> {
-  const stored = await deps.refreshTokens.find(input.refreshToken);
   const now = deps.now ?? new Date();
-  if (!stored || new Date(stored.expiresAt).getTime() <= now.getTime()) {
+  const newRefreshToken = randomUUID() + randomUUID();
+  const rotation = await deps.refreshTokens.rotate(
+    input.refreshToken,
+    newRefreshToken,
+    { expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS).toISOString() },
+    now,
+  );
+  if (rotation.status === "reused") {
+    await deps.refreshTokens.revokeFamily(rotation.familyId);
+    throw new InvalidRefreshTokenError();
+  }
+  if (rotation.status === "unknown") {
+    throw new InvalidRefreshTokenError();
+  }
+
+  const stored = rotation.entry;
+  if (new Date(stored.expiresAt).getTime() <= now.getTime()) {
     throw new InvalidRefreshTokenError();
   }
 
   const user = await deps.users.findById(stored.userId);
   if (!user || !user.active) {
+    await deps.refreshTokens.revokeFamily(stored.familyId);
     throw new InvalidRefreshTokenError();
   }
 
-  await deps.refreshTokens.revoke(input.refreshToken);
-
   const accessToken = deps.tokens.signAccessToken({ sub: user.id, role: user.role });
-  const newRefreshToken = randomUUID() + randomUUID();
-  await deps.refreshTokens.save(newRefreshToken, {
-    userId: user.id,
-    expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS).toISOString(),
-  });
-
   return { accessToken, refreshToken: newRefreshToken };
 }

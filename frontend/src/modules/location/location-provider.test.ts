@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { LIMITS } from "@qqs/contracts";
+
+import { sanitizeAccuracy } from "./expo-location-provider";
 import { withLocationTimeout, type LocationProvider, type LocationResult } from "./location-provider";
 
 test("location provider exposes a granted result without native API details", async () => {
@@ -40,4 +43,18 @@ test("withLocationTimeout passes a fast answer through", async () => {
     getArrivalLocation: async () => ({ status: "granted", location: { latitude: -3.1, longitude: -60 } }),
   };
   assert.equal((await withLocationTimeout(fast, 1000).getArrivalLocation()).status, "granted");
+});
+
+test("sanitizeAccuracy drops null, negative and non-finite values", () => {
+  assert.equal(sanitizeAccuracy(null), undefined);
+  assert.equal(sanitizeAccuracy(-1), undefined);
+  assert.equal(sanitizeAccuracy(Number.NaN), undefined);
+  assert.equal(sanitizeAccuracy(Number.POSITIVE_INFINITY), undefined);
+  assert.equal(sanitizeAccuracy(0), 0);
+  assert.equal(sanitizeAccuracy(12.5), 12.5);
+});
+
+test("sanitizeAccuracy drops values above the server cap", () => {
+  assert.equal(sanitizeAccuracy(LIMITS.accuracyMeters), LIMITS.accuracyMeters);
+  assert.equal(sanitizeAccuracy(LIMITS.accuracyMeters + 1), undefined);
 });

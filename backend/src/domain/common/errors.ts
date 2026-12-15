@@ -46,3 +46,9 @@ export class UnprocessableError extends AppError {
 export class RateLimitedError extends AppError {
   readonly kind = "rate_limited";
 }
+
+export class OperationIdReusedError extends ConflictError {
+  constructor() {
+    super("operation id already used for another operation");
+  }
+}

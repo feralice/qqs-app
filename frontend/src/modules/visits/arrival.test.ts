@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import type { LocationProvider } from "../location/location-provider";
-import { evaluateArrival } from "./arrival";
+import { describeArrivalIssue, evaluateArrival } from "./arrival";
 
 const client = { latitude: -3.1019, longitude: -60.025, radiusMeters: 200 };
 
@@ -48,4 +48,22 @@ test("evaluateArrival without company coordinates does not block the check-in", 
   const result = await evaluateArrival(at(-3.119, -60.021), undefined);
   assert.equal(result.outsideRadius, false);
   assert.equal(result.distanceMeters, undefined);
+});
+
+test("evaluateArrival asks for a justification when the GPS fix is less precise than the radius", async () => {
+  const imprecise: LocationProvider = {
+    getArrivalLocation: async () => ({ status: "granted", location: { latitude: -3.102, longitude: -60.0251, accuracy: 5000 } }),
+  };
+  const result = await evaluateArrival(imprecise, client);
+  assert.equal(result.distanceMeters, 16);
+  assert.equal(result.outsideRadius, true);
+});
+
+test("describeArrivalIssue explains why the check-in needs a justification", () => {
+  assert.equal(describeArrivalIssue(undefined, 200), "Localização indisponível");
+  assert.equal(describeArrivalIssue({ distanceMeters: 1953 }, 200), "Você está a 1953 m da empresa (raio de 200 m)");
+  assert.equal(
+    describeArrivalIssue({ distanceMeters: 16, accuracyMeters: 5000 }, 200),
+    "Sinal de GPS impreciso: margem de 5000 m para um raio de 200 m",
+  );
 });

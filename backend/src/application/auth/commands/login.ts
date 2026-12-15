@@ -35,6 +35,7 @@ export async function login(
 ): Promise<LoginResult> {
   const user = await deps.users.findByEmail(input.email.trim().toLowerCase());
   if (!user || !user.active) {
+    await deps.hasher.dummyCompare(input.password);
     throw new InvalidCredentialsError();
   }
 
@@ -43,11 +44,16 @@ export async function login(
     throw new InvalidCredentialsError();
   }
 
+  if (deps.hasher.needsRehash(user.passwordHash)) {
+    await deps.users.save({ ...user, passwordHash: await deps.hasher.hash(input.password) });
+  }
+
   const accessToken = deps.tokens.signAccessToken({ sub: user.id, role: user.role });
   const refreshToken = randomUUID() + randomUUID();
   const now = deps.now ?? new Date();
   await deps.refreshTokens.save(refreshToken, {
     userId: user.id,
+    familyId: randomUUID(),
     expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS).toISOString(),
   });
 

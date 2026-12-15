@@ -127,3 +127,17 @@ test("companies keep separate editable stock in liters", async () => {
   });
   assert.equal(invalid.statusCode, 400);
 });
+
+test("company name above 120 characters is rejected", async () => {
+  const { app, admin } = await setup();
+  const response = await authedCall(app, admin, { method: "POST", url: "/clients", body: { ...newClient, name: "n".repeat(121) } });
+  assert.equal(response.statusCode, 400);
+});
+
+test("GET /clients/:id hides an inactive company from technicians", async () => {
+  const { app, admin, technician } = await setup();
+  await authedCall(app, admin, { method: "PATCH", url: "/clients/client-001", body: { active: false } });
+
+  assert.equal((await authedCall(app, technician, { method: "GET", url: "/clients/client-001" })).statusCode, 404);
+  assert.equal((await authedCall(app, admin, { method: "GET", url: "/clients/client-001" })).statusCode, 200);
+});

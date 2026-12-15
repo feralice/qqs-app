@@ -1,6 +1,7 @@
 import React from "react";
 import { Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { LIMITS } from "@qqs/contracts";
 
 import { theme } from "../theme";
 import { styles } from "./ServiceReportCard.styles";
@@ -31,6 +32,7 @@ export function ServiceReportCard({
       <TextInput
         accessibilityLabel="Descrição do serviço executado"
         editable={editable}
+        maxLength={LIMITS.longText}
         multiline
         numberOfLines={4}
         onChangeText={onChangeText}

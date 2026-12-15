@@ -1,0 +1,1 @@
+ALTER TABLE "processed_operations" ADD COLUMN "actor_id" text;

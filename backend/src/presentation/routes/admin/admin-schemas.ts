@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AdminDashboardSummary } from "@qqs/contracts";
 
-import { EmployeeSummarySchema, isoDate, operationId } from "../../http/schemas.js";
+import { EmployeeSummarySchema, isoDate, LIMITS, operationId } from "../../http/schemas.js";
 import { VisitDetailsSchema } from "../visits/visit-schemas.js";
 
 export const DashboardQuery = z.object({
@@ -12,15 +12,15 @@ export const HistoryQuery = z
   .object({
     from: isoDate.optional().describe("Início do período. Padrão: hoje."),
     to: isoDate.optional().describe("Fim do período. Padrão: igual a `from`."),
-    employeeId: z.string().optional(),
-    clientId: z.string().optional(),
+    employeeId: z.string().max(LIMITS.id).optional(),
+    clientId: z.string().max(LIMITS.id).optional(),
     status: z.enum(["assigned", "in_progress", "completed"]).optional(),
   });
 
 export const ReassignBody = z
   .object({
-    employeeId: z.string().min(1).max(128).optional(),
-    employeeIds: z.array(z.string().min(1).max(128)).min(1).max(20).optional().describe("Nova equipe; o primeiro é o responsável."),
+    employeeId: z.string().min(1).max(LIMITS.id).optional(),
+    employeeIds: z.array(z.string().min(1).max(LIMITS.id)).min(1).max(LIMITS.teamMembers).optional().describe("Nova equipe; o primeiro é o responsável."),
     operationId,
   })
   .refine((body) => body.employeeId || body.employeeIds, { message: "employeeId or employeeIds is required" });

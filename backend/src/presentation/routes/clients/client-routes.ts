@@ -42,8 +42,8 @@ export function registerClientRoutes(api: ApiRouter, repository: ClientRepositor
       summary: "Detalhe de uma empresa com seus sistemas.",
       responses: { 200: clientResponse, 404: errorResponses.notFound },
     },
-    async ({ params }, response) => {
-      response.json(await getClient(repository, params.id));
+    async ({ params, auth }, response) => {
+      response.json(await getClient(repository, params.id, auth));
     },
   );
 

@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import type { Actor } from "../../../domain/common/actor.js";
-import { ConflictError, ValidationError } from "../../../domain/common/errors.js";
-import { OperationIdReusedError, VisitNotFoundError, type Visit } from "../../../domain/visits/visit.js";
+import { ConflictError, ValidationError, OperationIdReusedError } from "../../../domain/common/errors.js";
+import { VisitNotFoundError, type Visit } from "../../../domain/visits/visit.js";
 import { InMemoryIdempotencyStore } from "../../../test-support/in-memory-idempotency-store.js";
 import { InMemoryVisitRepository } from "../../../test-support/in-memory-visit-repository.js";
 import { rescheduleVisit } from "./reschedule-visit.js";
@@ -101,4 +101,37 @@ test("history keeps only the 50 most recent entries", async () => {
   }
   assert.equal(visit?.reschedules?.length, 50);
   assert.equal(visit?.reschedules?.at(-1)?.reason, "Cliente em reunião");
+});
+
+test("reschedule re-reads inside the idempotent operation when another write lands between read and save", async () => {
+  const { RacingVisitRepository } = await import("../../../test-support/racing-visit-repository.js");
+  const visits = new RacingVisitRepository();
+  await visits.save({ id: "visit-1", clientId: "client-1", employeeId: "tech-1", employeeIds: ["tech-1"], status: "assigned", scheduledFor: "2026-10-05T13:00:00.000Z" });
+  visits.race(1, (visit) => ({ ...visit, employeeIds: ["tech-1", "tech-2"] }));
+  const idempotency = new InMemoryIdempotencyStore();
+  let records = 0;
+  const countingStore = { find: idempotency.find.bind(idempotency), save: <T>(operationId: string, action: string, actorId: string, result: T) => { records += 1; return idempotency.save(operationId, action, actorId, result); } };
+  const deps = { visits, idempotency: countingStore, clock: { now: () => new Date("2026-10-04T10:00:00.000Z") } };
+
+  const visit = await rescheduleVisit(deps, input());
+
+  assert.equal(visit.scheduledFor, "2026-10-08T14:00:00.000Z");
+  assert.deepEqual(visit.employeeIds, ["tech-1", "tech-2"]);
+  assert.equal(visit.reschedules?.length, 1);
+  assert.equal(visits.saveAttempts, 2);
+  assert.equal(records, 1);
+});
+
+test("reschedule gives up after three conflicting attempts without recording the operation", async () => {
+  const { RacingVisitRepository } = await import("../../../test-support/racing-visit-repository.js");
+  const { VisitChangedConcurrentlyError } = await import("../../../domain/visits/visit.js");
+  const visits = new RacingVisitRepository();
+  await visits.save({ id: "visit-1", clientId: "client-1", employeeId: "tech-1", status: "assigned", scheduledFor: "2026-10-05T13:00:00.000Z" });
+  visits.race(Number.POSITIVE_INFINITY);
+  const idempotency = new InMemoryIdempotencyStore();
+  const deps = { visits, idempotency, clock: { now: () => new Date("2026-10-04T10:00:00.000Z") } };
+
+  await assert.rejects(rescheduleVisit(deps, input()), VisitChangedConcurrentlyError);
+  assert.equal(visits.saveAttempts, 3);
+  assert.equal(await idempotency.find("op-1"), undefined);
 });

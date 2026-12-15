@@ -3,21 +3,16 @@ import { randomUUID } from "node:crypto";
 import type { AuthUser } from "@qqs/contracts";
 
 import { EmailAlreadyRegisteredError, InvalidRegistrationError, type User } from "../../../domain/auth/user.js";
-import type { PasswordHasher, RefreshTokenRepository, TokenService, UserRepository } from "../ports.js";
-import { REFRESH_TOKEN_TTL_MS } from "./login.js";
+import type { PasswordHasher, UserRepository } from "../ports.js";
 
+const PASSWORD_MIN_CHARACTERS = 8;
+const PASSWORD_MAX_BYTES = 72;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type RegisterInput = {
   name: string;
   email: string;
   password: string;
-};
-
-export type RegisterResult = {
-  accessToken: string;
-  refreshToken: string;
-  user: AuthUser;
 };
 
 export function validateEmployeeProfile(input: Pick<RegisterInput, "name" | "email">) {
@@ -33,8 +28,12 @@ export async function createEmployee(
   input: RegisterInput,
 ): Promise<AuthUser> {
   const { name, email } = validateEmployeeProfile(input);
-  if (input.password.length < 6) {
-    throw new InvalidRegistrationError("password must have at least 6 characters");
+  if (input.password.length < PASSWORD_MIN_CHARACTERS) {
+    throw new InvalidRegistrationError(`password must have at least ${PASSWORD_MIN_CHARACTERS} characters`);
+  }
+  // bcrypt ignores everything past 72 bytes, so longer passwords would be silently truncated.
+  if (Buffer.byteLength(input.password, "utf8") > PASSWORD_MAX_BYTES) {
+    throw new InvalidRegistrationError(`password must have at most ${PASSWORD_MAX_BYTES} bytes`);
   }
 
   if (await deps.users.findByEmail(email)) {
@@ -52,30 +51,4 @@ export async function createEmployee(
   await deps.users.save(user);
 
   return { id: user.id, name: user.name, email: user.email, role: user.role };
-}
-
-export async function register(
-  deps: {
-    users: UserRepository;
-    hasher: PasswordHasher;
-    tokens: TokenService;
-    refreshTokens: RefreshTokenRepository;
-    now?: Date;
-  },
-  input: RegisterInput,
-): Promise<RegisterResult> {
-  const user = await createEmployee(deps, input);
-  const accessToken = deps.tokens.signAccessToken({ sub: user.id, role: user.role });
-  const refreshToken = randomUUID() + randomUUID();
-  const now = deps.now ?? new Date();
-  await deps.refreshTokens.save(refreshToken, {
-    userId: user.id,
-    expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS).toISOString(),
-  });
-
-  return {
-    accessToken,
-    refreshToken,
-    user,
-  };
 }

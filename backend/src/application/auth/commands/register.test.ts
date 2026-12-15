@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import type { User } from "../../../domain/auth/user.js";
-import { register } from "./register.js";
-import type { PasswordHasher, RefreshTokenRepository, StoredRefreshToken, TokenService, UserRepository } from "../ports.js";
+import { InvalidRegistrationError, type User } from "../../../domain/auth/user.js";
+import { createEmployee } from "./register.js";
+import type { PasswordHasher, UserRepository } from "../ports.js";
 
 function fakeUsers(...seed: User[]): UserRepository {
   const users = new Map(seed.map((user) => [user.email, user]));
@@ -18,42 +18,25 @@ function fakeUsers(...seed: User[]): UserRepository {
 }
 
 const fakeHasher: PasswordHasher = {
+  needsRehash: () => false,
+  dummyCompare: async () => undefined,
   hash: async (plainText) => `hashed:${plainText}`,
   compare: async (plainText, hash) => hash === `hashed:${plainText}`,
 };
 
-const fakeTokens: TokenService = {
-  signAccessToken: (payload) => `access:${payload.sub}:${payload.role}`,
-  verifyAccessToken: () => undefined,
-};
-
-function fakeRefreshTokens(): RefreshTokenRepository {
-  const store = new Map<string, StoredRefreshToken>();
-  return {
-    save: async (token, entry) => {
-      store.set(token, entry);
-    },
-    find: async (token) => store.get(token),
-    revoke: async (token) => {
-      store.delete(token);
-    },
-  };
-}
-
-test("register creates an employee account and logs it in", async () => {
+test("createEmployee creates an employee account", async () => {
   const users = fakeUsers();
-  const result = await register(
-    { users, hasher: fakeHasher, tokens: fakeTokens, refreshTokens: fakeRefreshTokens() },
-    { name: "Novo Técnico", email: "Novo@QQS.app", password: "senha123" },
+  const result = await createEmployee(
+    { users, hasher: fakeHasher },
+    { name: "Novo Técnico", email: "Novo@QQS.app", password: "senha1234" },
   );
 
-  assert.equal(result.user.role, "employee");
-  assert.equal(result.user.email, "novo@qqs.app");
-  assert.ok(result.accessToken);
+  assert.equal(result.role, "employee");
+  assert.equal(result.email, "novo@qqs.app");
   assert.ok(await users.findByEmail("novo@qqs.app"));
 });
 
-test("register rejects an email already in use", async () => {
+test("createEmployee rejects an email already in use", async () => {
   const existing: User = {
     id: "user-1",
     name: "Já existe",
@@ -65,32 +48,51 @@ test("register rejects an email already in use", async () => {
 
   await assert.rejects(
     () =>
-      register(
-        { users: fakeUsers(existing), hasher: fakeHasher, tokens: fakeTokens, refreshTokens: fakeRefreshTokens() },
-        { name: "Outro", email: "existe@qqs.app", password: "senha123" },
+      createEmployee(
+        { users: fakeUsers(existing), hasher: fakeHasher },
+        { name: "Outro", email: "existe@qqs.app", password: "senha1234" },
       ),
     /email already registered/,
   );
 });
 
-test("register rejects a short password", async () => {
+test("createEmployee rejects a short password", async () => {
   await assert.rejects(
     () =>
-      register(
-        { users: fakeUsers(), hasher: fakeHasher, tokens: fakeTokens, refreshTokens: fakeRefreshTokens() },
+      createEmployee(
+        { users: fakeUsers(), hasher: fakeHasher },
         { name: "Alguém", email: "alguem@qqs.app", password: "123" },
       ),
-    /password must have at least 6 characters/,
+    /password must have at least 8 characters/,
   );
 });
 
-test("register rejects an invalid email", async () => {
+test("createEmployee rejects an invalid email", async () => {
   await assert.rejects(
     () =>
-      register(
-        { users: fakeUsers(), hasher: fakeHasher, tokens: fakeTokens, refreshTokens: fakeRefreshTokens() },
-        { name: "Alguém", email: "não-é-email", password: "senha123" },
+      createEmployee(
+        { users: fakeUsers(), hasher: fakeHasher },
+        { name: "Alguém", email: "não-é-email", password: "senha1234" },
       ),
     /valid email/,
   );
+});
+
+test("createEmployee rejects a 7 character password", async () => {
+  await assert.rejects(
+    () =>
+      createEmployee(
+        { users: fakeUsers(), hasher: fakeHasher },
+        { name: "Alguém", email: "alguem@qqs.app", password: "1234567" },
+      ),
+    InvalidRegistrationError,
+  );
+});
+
+test("createEmployee rejects passwords above 72 bytes", async () => {
+  const deps = { users: fakeUsers(), hasher: fakeHasher };
+  const base = { name: "Alguém", email: "alguem@qqs.app" };
+  await assert.rejects(() => createEmployee(deps, { ...base, password: "a".repeat(73) }), InvalidRegistrationError);
+  await assert.rejects(() => createEmployee(deps, { ...base, password: "é".repeat(37) }), InvalidRegistrationError);
+  assert.ok(await createEmployee(deps, { ...base, password: "a".repeat(72) }));
 });

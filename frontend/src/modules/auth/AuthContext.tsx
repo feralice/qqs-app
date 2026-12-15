@@ -2,6 +2,9 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import type { AuthUser, LoginResponse } from "@qqs/contracts";
 
 import { createAuthApi, type AuthApi } from "./auth-api";
+import { deviceStorage } from "../sync/device-storage";
+import type { KeyValueStorage } from "../sync/key-value-storage";
+import { wipeUserDeviceData } from "../sync/wipe-user-device-data";
 import { tokenStorage } from "./token-storage";
 
 type AuthState = {
@@ -9,7 +12,6 @@ type AuthState = {
   accessToken?: string;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -18,9 +20,11 @@ const AuthContext = createContext<AuthState | undefined>(undefined);
 export function AuthProvider({
   children,
   api = createAuthApi(),
+  storage = deviceStorage,
 }: {
   children: ReactNode;
   api?: AuthApi;
+  storage?: KeyValueStorage;
 }) {
   const [user, setUser] = useState<AuthUser>();
   const [accessToken, setAccessToken] = useState<string>();
@@ -49,22 +53,26 @@ export function AuthProvider({
     await applySession(await api.login({ email, password }));
   }
 
-  async function register(name: string, email: string, password: string) {
-    await applySession(await api.register({ name, email, password }));
-  }
-
   async function logout() {
     if (refreshToken) {
       await api.logout(refreshToken).catch(() => undefined);
     }
+    const userId = user?.id;
     setUser(undefined);
     setAccessToken(undefined);
     setRefreshToken(undefined);
     await tokenStorage.clear();
+    if (userId) {
+      try {
+        await wipeUserDeviceData(storage, userId);
+      } catch {
+        // State is already cleared; a storage failure must not surface as an unhandled rejection.
+      }
+    }
   }
 
   return (
-    <AuthContext.Provider value={{ user, accessToken, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, accessToken, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

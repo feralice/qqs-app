@@ -3,34 +3,14 @@ import assert from "node:assert/strict";
 import { call, createTestApp } from "../../../test-support/http.js";
 
 
-test("POST /auth/register creates an employee account and logs it in", async () => {
+test("POST /auth/register no longer exists", async () => {
   const response = await call(await createTestApp(), {
     method: "POST",
     url: "/auth/register",
     body: { name: "Novo Técnico", email: "novo-tecnico@qqs.app", password: "senha123" },
   });
 
-  assert.equal(response.statusCode, 201);
-  const body = response._getJSONData();
-  assert.equal(body.user.role, "employee");
-  assert.ok(body.accessToken);
-});
-
-test("POST /auth/register rejects a duplicate email", async () => {
-  const app = await createTestApp();
-  await call(app, {
-    method: "POST",
-    url: "/auth/register",
-    body: { name: "Primeira Conta", email: "duplicado@qqs.app", password: "senha123" },
-  });
-
-  const response = await call(app, {
-    method: "POST",
-    url: "/auth/register",
-    body: { name: "Segunda Conta", email: "duplicado@qqs.app", password: "senha123" },
-  });
-
-  assert.equal(response.statusCode, 409);
+  assert.equal(response.statusCode, 404);
 });
 
 test("POST /auth/login returns tokens for a valid technician login", async () => {
@@ -116,9 +96,33 @@ test("POST /visits allows an authenticated technician to create their own visit"
     method: "POST",
     url: "/visits",
     headers: { authorization: `Bearer ${login._getJSONData().accessToken}` },
-    body: { id: "visit-new", clientId: "client-001" },
+    body: { id: "6f0c2f6e-3f55-4b1e-9d57-0b6a1f6d2a13", clientId: "client-001" },
   });
 
   assert.equal(response.statusCode, 201);
   assert.equal(response._getJSONData().employeeId, "employee-001");
+});
+
+test("POST /auth/login answers 429 with Retry-After after repeated failures from one IP", async () => {
+  const app = await createTestApp();
+  const attempt = () =>
+    call(app, {
+      method: "POST",
+      url: "/auth/login",
+      ip: "7.7.7.7",
+      body: { email: "tecnico@qqs.app", password: "wrong-password" },
+    });
+  for (let i = 0; i < 5; i++) assert.equal((await attempt()).statusCode, 401);
+
+  const blocked = await attempt();
+  assert.equal(blocked.statusCode, 429);
+  assert.ok(Number(blocked.getHeader("retry-after")) > 0);
+
+  const otherIp = await call(app, {
+    method: "POST",
+    url: "/auth/login",
+    ip: "8.8.8.8",
+    body: { email: "tecnico@qqs.app", password: "Tecnico123!" },
+  });
+  assert.equal(otherIp.statusCode, 200);
 });

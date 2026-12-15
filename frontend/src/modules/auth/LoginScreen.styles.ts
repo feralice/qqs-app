@@ -30,7 +30,4 @@ export const styles = StyleSheet.create({
     ...theme.shadow.card,
   },
   footer: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: theme.spacing.xs, justifyContent: "center" },
-  footerText: { color: theme.colors.textMuted, fontFamily: theme.fonts.regular, fontSize: theme.font.md },
-  footerLink: { justifyContent: "center", minHeight: 44, paddingHorizontal: theme.spacing.xs },
-  footerLinkText: { color: theme.colors.primary, fontFamily: theme.fonts.semibold, fontSize: theme.font.md },
 });

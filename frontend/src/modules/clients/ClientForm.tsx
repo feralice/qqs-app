@@ -1,7 +1,7 @@
 import React, { useRef, useState, type ReactNode } from "react";
 import { Image, Linking, Platform, Pressable, Text, View, type ScrollViewInstance } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { isValidCnpj, type ArrivalLocation, type ClientSummary, type CreateClientRequest } from "@qqs/contracts";
+import { isValidCnpj, LIMITS, type ArrivalLocation, type ClientSummary, type CreateClientRequest } from "@qqs/contracts";
 
 import { TextField } from "../../shared/ui/components/TextField";
 import { Button } from "../../shared/ui/components/Button";
@@ -233,6 +233,9 @@ export function ClientForm({
       if (!parts.city.trim()) found.city = "Informe a cidade.";
       if (!parts.uf.trim()) found.uf = "Informe a UF.";
     }
+    if (address.length > LIMITS.shortText) {
+      found[mode === "single" ? "address" : "street"] = `Endereço muito longo: use até ${LIMITS.shortText} caracteres.`;
+    }
     if (!point) found.location = "Defina o local do check-in: localize no mapa ou capture a localização no local da empresa.";
     const stock = products.map((product) => ({ name: product.name.trim(), liters: parseDecimal(product.liters) ?? Number.NaN }));
     const invalidStock = stock.some((product) => !product.name || !Number.isFinite(product.liters) || product.liters < 0)
@@ -287,10 +290,10 @@ export function ClientForm({
 
       <Card>
         <Section step={1} title="Dados da empresa">
-          <TextField label="Razão social" icon="business-outline" placeholder="Ex.: Gases da Amazônia Ltda." value={name}
+          <TextField label="Razão social" icon="business-outline" placeholder="Ex.: Gases da Amazônia Ltda." maxLength={LIMITS.name} value={name}
             editable={!submitting} error={errors.name} autoCapitalize="words"
             onChangeText={(text) => { setName(text); clearError("name"); }} />
-          <TextField label="CNPJ" icon="card-outline" placeholder="00.000.000/0000-00" value={cnpj} mask={formatCnpj}
+          <TextField label="CNPJ" icon="card-outline" placeholder="00.000.000/0000-00" maxLength={LIMITS.cnpj} value={cnpj} mask={formatCnpj}
             keyboardType="number-pad" editable={!submitting} error={errors.cnpj}
             onChangeText={(text) => { setCnpj(text); clearError("cnpj"); }} />
         </Section>
@@ -301,7 +304,7 @@ export function ClientForm({
           description={mode === "parts" ? "Digite o CEP e completamos rua, bairro e cidade." : undefined}>
           {mode === "single" ? (
             <>
-              <TextField label="Endereço" icon="location-outline" value={single} editable={!submitting} error={errors.address}
+              <TextField label="Endereço" icon="location-outline" maxLength={LIMITS.shortText} value={single} editable={!submitting} error={errors.address}
                 multiline onChangeText={(text) => { setSingle(text); addressChanged(text.trim()); clearError("address"); }} />
               <Pressable accessibilityRole="button" accessibilityLabel="Preencher pelo CEP" onPress={() => setMode("parts")} style={styles.inlineLink}>
                 <Ionicons name="search-outline" size={theme.size.iconSm} color={theme.colors.primary} />
@@ -316,19 +319,19 @@ export function ClientForm({
                     editable={!submitting} hint={cepHint} onChangeText={(text) => { void changeCep(text); }} />
                 </View>
                 <View style={styles.numberField}>
-                  <TextField label="Número" placeholder="s/n" value={parts.number} editable={!submitting}
+                  <TextField label="Número" placeholder="s/n" maxLength={LIMITS.name} value={parts.number} editable={!submitting}
                     onChangeText={(text) => updateParts({ number: text })} />
                 </View>
               </View>
-              <TextField label="Rua" placeholder="Avenida, rua, estrada..." value={parts.street} editable={!submitting} error={errors.street}
+              <TextField label="Rua" placeholder="Avenida, rua, estrada..." maxLength={LIMITS.name} value={parts.street} editable={!submitting} error={errors.street}
                 onChangeText={(text) => updateParts({ street: text })} />
-              <TextField label="Complemento" optional placeholder="Galpão, bloco, sala" value={parts.complement} editable={!submitting}
+              <TextField label="Complemento" optional placeholder="Galpão, bloco, sala" maxLength={LIMITS.shortText} value={parts.complement} editable={!submitting}
                 onChangeText={(text) => updateParts({ complement: text })} />
-              <TextField label="Bairro" value={parts.district} editable={!submitting}
+              <TextField label="Bairro" maxLength={LIMITS.name} value={parts.district} editable={!submitting}
                 onChangeText={(text) => updateParts({ district: text })} />
               <View style={styles.row}>
                 <View style={styles.cityField}>
-                  <TextField label="Cidade" value={parts.city} editable={!submitting} error={errors.city}
+                  <TextField label="Cidade" maxLength={LIMITS.name} value={parts.city} editable={!submitting} error={errors.city}
                     onChangeText={(text) => updateParts({ city: text })} />
                 </View>
                 <View style={styles.ufField}>
@@ -397,7 +400,7 @@ export function ClientForm({
                     <Ionicons name="trash-outline" size={theme.size.icon} color={theme.colors.danger} />
                   </Pressable>
                 </View>
-                <TextField label="Nome do produto" value={product.name} onChangeText={(productName) =>
+                <TextField label="Nome do produto" maxLength={LIMITS.name} value={product.name} onChangeText={(productName) =>
                   setProducts((items) => items.map((item) => item.id === product.id ? { ...item, name: productName } : item))} />
                 <TextField label="Quantidade em litros" keyboardType="decimal-pad" value={product.liters} onChangeText={(liters) =>
                   setProducts((items) => items.map((item) => item.id === product.id ? { ...item, liters } : item))} />
@@ -438,10 +441,10 @@ export function ClientForm({
             ))}
             <View style={styles.row}>
               <View style={styles.cityField}>
-                <TextField label="Nome do sistema" placeholder="Ex.: Torre 1" value={systemName} onChangeText={setSystemName} />
+                <TextField label="Nome do sistema" placeholder="Ex.: Torre 1" maxLength={LIMITS.name} value={systemName} onChangeText={setSystemName} />
               </View>
               <View style={styles.cityField}>
-                <TextField label="Tipo do sistema" placeholder="Ex.: torre, caldeira" value={systemType} onChangeText={setSystemType} />
+                <TextField label="Tipo do sistema" placeholder="Ex.: torre, caldeira" maxLength={LIMITS.name} value={systemType} onChangeText={setSystemType} />
               </View>
             </View>
             <Button label="Adicionar sistema" icon="add" variant="ghost" fullWidth={false} compact onPress={addSystem} />

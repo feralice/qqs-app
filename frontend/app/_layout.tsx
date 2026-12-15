@@ -20,15 +20,14 @@ function RootNavigator() {
 
     const firstSegment: string | undefined = segments[0];
     const onLoginScreen = firstSegment === "login";
-    const onRegisterScreen = firstSegment === "register";
     const onAdminScreen = firstSegment === "admin";
 
     if (!user) {
-      if (!onLoginScreen && !onRegisterScreen) router.replace("/login" as never);
+      if (!onLoginScreen) router.replace("/login" as never);
       return;
     }
 
-    if (onLoginScreen || onRegisterScreen) {
+    if (onLoginScreen) {
       router.replace((user.role === "supervisor" ? "/admin" : "/") as never);
       return;
     }

@@ -8,6 +8,7 @@ import type {
 
 import type { LocationProvider } from "../location/location-provider";
 import type { SyncQueue } from "../sync/sync-queue";
+import { createLocalId } from "../sync/local-id";
 import { syncPending, type SyncApi } from "../sync/sync-runner";
 import type { VisitStore } from "./visit-store";
 
@@ -25,8 +26,8 @@ export type FinishVisitInput = {
   photos?: VisitPhoto[];
 };
 
-function operationIdFor(visitId: string, finishedAt: string): OperationId {
-  return `visit-finish:${visitId}:${finishedAt}`;
+function operationIdFor(visitId: string): OperationId {
+  return `visit-finish:${visitId}:${createLocalId()}`;
 }
 
 export async function finishVisit(input: FinishVisitInput): Promise<{
@@ -36,7 +37,7 @@ export async function finishVisit(input: FinishVisitInput): Promise<{
 }> {
   const locationResult = await input.locationProvider.getArrivalLocation();
   const location: ArrivalLocation | undefined = locationResult.location;
-  const operationId = operationIdFor(input.visitId, input.now);
+  const operationId = operationIdFor(input.visitId);
 
   const current = input.store.get(input.visitId);
   const arrivedAt = current?.arrival?.arrivedAt;

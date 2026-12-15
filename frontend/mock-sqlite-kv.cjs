@@ -8,6 +8,7 @@ const Storage = {
   removeItem: async (key) => {
     memoryStore.delete(key);
   },
+  getAllKeys: async () => [...memoryStore.keys()],
 };
 
 module.exports = Storage;

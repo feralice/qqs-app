@@ -1,9 +1,9 @@
 import type { OperationId } from "@qqs/contracts";
 
 import type { Actor } from "../../../domain/common/actor.js";
+import { OperationIdReusedError } from "../../../domain/common/errors.js";
 import {
   InvalidScheduleDateError,
-  OperationIdReusedError,
   RescheduleReasonRequiredError,
   VisitNotReschedulableError,
   type Visit,
@@ -12,6 +12,7 @@ import type { Clock } from "../../common/clock.js";
 import { runOnce, type IdempotencyStore } from "../../common/idempotency.js";
 import type { VisitRepository } from "../ports.js";
 import { getVisibleVisit } from "../queries/visit-queries.js";
+import { retryOnVisitConflict } from "../retry-on-visit-conflict.js";
 
 const MAX_HISTORY = 50;
 
@@ -30,9 +31,10 @@ export type RescheduleVisitInput = {
 };
 
 export async function rescheduleVisit(deps: RescheduleVisitDeps, input: RescheduleVisitInput): Promise<Visit> {
-  const visit = await getVisibleVisit(deps.visits, input.visitId, input.actor);
+  await getVisibleVisit(deps.visits, input.visitId, input.actor);
 
-  const result = await runOnce(deps.idempotency, input.operationId, "visit.reschedule", async () => {
+  const result = await runOnce(deps.idempotency, { operationId: input.operationId, action: "visit.reschedule", actorId: input.actor.sub }, () => retryOnVisitConflict(async () => {
+    const visit = await getVisibleVisit(deps.visits, input.visitId, input.actor);
     if (visit.status !== "assigned") throw new VisitNotReschedulableError();
     const reason = input.reason.trim();
     if (!reason) throw new RescheduleReasonRequiredError();
@@ -49,7 +51,7 @@ export async function rescheduleVisit(deps: RescheduleVisitDeps, input: Reschedu
         { from: visit.scheduledFor, to: scheduledFor, reason, byUserId: input.actor.sub, at: deps.clock.now().toISOString() },
       ].slice(-MAX_HISTORY),
     });
-  });
+  }));
   if (result.id !== input.visitId) throw new OperationIdReusedError();
   return result;
 }

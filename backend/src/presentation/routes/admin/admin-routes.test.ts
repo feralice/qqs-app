@@ -10,12 +10,12 @@ test("GET /admin/history.csv downloads the filtered history for a supervisor", a
   const response = await authedCall(app, token, {
     method: "GET",
     url: "/admin/history.csv",
-    query: { from: "2000-01-01", to: "2100-12-31" },
+    query: { from: "2026-01-01", to: "2026-12-31" },
   });
 
   assert.equal(response.statusCode, 200);
   assert.match(String(response.getHeader("content-type")), /^text\/csv/);
-  assert.match(String(response.getHeader("content-disposition")), /visitas_2000-01-01_2100-12-31\.csv/);
+  assert.match(String(response.getHeader("content-disposition")), /visitas_2026-01-01_2026-12-31\.csv/);
   const [header, firstRow] = String(response._getData()).replace("﻿", "").split("\r\n");
   assert.match(header, /^Agendada para;Empresa;Técnico;Status/);
   assert.match(firstRow, /Gases da Amazônia/);
@@ -49,7 +49,7 @@ test("GET /admin/history returns visits without internal fields", async () => {
   const response = await authedCall(app, await login(app, "supervisor"), {
     method: "GET",
     url: "/admin/history",
-    query: { from: "2000-01-01", to: "2100-12-31" },
+    query: { from: "2026-01-01", to: "2026-12-31" },
   });
 
   assert.equal(response.statusCode, 200);
@@ -85,7 +85,7 @@ test("POST /admin/visits/:id/reassign assigns a team and the history lists all o
   assert.equal(response._getJSONData().employeeId, "employee-002");
   assert.deepEqual(response._getJSONData().employeeIds, ["employee-002", "employee-001"]);
 
-  const csv = await authedCall(app, token, { method: "GET", url: "/admin/history.csv", query: { from: "2000-01-01", to: "2100-12-31" } });
+  const csv = await authedCall(app, token, { method: "GET", url: "/admin/history.csv", query: { from: "2026-01-01", to: "2026-12-31" } });
   assert.match(String(csv._getData()), /Carlos Silva, Técnico Teste/);
 });
 
@@ -98,4 +98,13 @@ test("POST /admin/visits/:id/reassign requires at least one technician", async (
   });
 
   assert.equal(response.statusCode, 400);
+});
+
+test("GET /admin/history and history.csv reject a period longer than 366 days", async () => {
+  const app = await createTestApp();
+  const token = await login(app, "supervisor");
+  const query = { from: "2026-01-01", to: "2027-02-05" };
+
+  assert.equal((await authedCall(app, token, { method: "GET", url: "/admin/history", query })).statusCode, 400);
+  assert.equal((await authedCall(app, token, { method: "GET", url: "/admin/history.csv", query })).statusCode, 400);
 });

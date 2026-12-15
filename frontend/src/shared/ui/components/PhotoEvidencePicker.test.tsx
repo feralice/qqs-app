@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import React from "react";
 import { create, act } from "react-test-renderer";
 
+import { LIMITS } from "@qqs/contracts";
+
 import { PhotoEvidencePicker } from "./PhotoEvidencePicker";
 
 test("PhotoEvidencePicker renders photos and allows removing and caption updates", () => {
@@ -82,4 +84,35 @@ test("PhotoEvidencePicker explains when the permission was denied and adds nothi
   await act(async () => tree!.root.findByProps({ accessibilityLabel: "Escolher foto da galeria" }).props.onPress());
   assert.doesNotMatch(JSON.stringify(tree!.toJSON()), /Permita o acesso/);
   assert.equal(added.length, 0);
+});
+
+test("PhotoEvidencePicker stops adding photos at the server cap and limits captions", async () => {
+  const photos = Array.from({ length: LIMITS.listItems }, (_, index) => ({
+    id: `photo-${index}`,
+    uri: `file:///photo-${index}.jpg`,
+    caption: "",
+    takenAt: "2026-09-22T14:00:00.000Z",
+  }));
+  const sources: string[] = [];
+  let tree: ReturnType<typeof create>;
+  await act(async () => {
+    tree = create(
+      React.createElement(PhotoEvidencePicker, {
+        photos,
+        onAddPhoto: () => undefined,
+        onRemovePhoto: () => undefined,
+        onUpdateCaption: () => undefined,
+        pickPhoto: async (source) => { sources.push(source); return { status: "picked" as const, uri: "file:///extra.jpg" }; },
+      }),
+    );
+  });
+  const camera = tree!.root.findByProps({ accessibilityLabel: "Tirar foto com a câmera" });
+  const gallery = tree!.root.findByProps({ accessibilityLabel: "Escolher foto da galeria" });
+  assert.equal(camera.props.disabled, true);
+  assert.equal(gallery.props.disabled, true);
+  assert.match(JSON.stringify(tree!.toJSON()), new RegExp(`Limite de ${LIMITS.listItems} fotos`));
+
+  const captions = tree!.root.findAll((node) => node.props.accessibilityLabel === "Legenda da foto" && typeof node.props.onChangeText === "function");
+  assert.ok(captions.length > 0);
+  assert.ok(captions.every((node) => node.props.maxLength === LIMITS.shortText));
 });

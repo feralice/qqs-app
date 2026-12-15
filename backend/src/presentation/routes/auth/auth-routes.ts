@@ -4,10 +4,9 @@ import { login } from "../../../application/auth/commands/login.js";
 import { logout } from "../../../application/auth/commands/logout.js";
 import type { PasswordHasher, RefreshTokenRepository, TokenService, UserRepository } from "../../../application/auth/ports.js";
 import { refresh } from "../../../application/auth/commands/refresh.js";
-import { register } from "../../../application/auth/commands/register.js";
 import { InvalidCredentialsError, TooManyLoginAttemptsError } from "../../../domain/auth/user.js";
 import type { LoginRateLimiter } from "../../../infrastructure/security/login-rate-limiter.js";
-import { LoginBody, LogoutBody, RefreshBody, RegisterBody, SessionSchema, TokensSchema } from "./auth-schemas.js";
+import { LoginBody, LogoutBody, RefreshBody, SessionSchema, TokensSchema } from "./auth-schemas.js";
 
 const tag = "Autenticação";
 
@@ -27,7 +26,7 @@ export function registerAuthRoutes(api: ApiRouter, deps: AuthRouteDeps): void {
       tag,
       access: "public",
       summary: "Login por e-mail e senha (RF-001, RF-002).",
-      description: "Após 5 falhas seguidas o e-mail fica bloqueado por 15 minutos.",
+      description: "Após 5 falhas do mesmo IP para o mesmo e-mail, ou 30 falhas do IP, o bloqueio dura 15 minutos (header Retry-After).",
       body: LoginBody,
       responses: {
         200: { description: "Sessão criada.", schema: SessionSchema },
@@ -36,35 +35,21 @@ export function registerAuthRoutes(api: ApiRouter, deps: AuthRouteDeps): void {
         429: { description: "Muitas tentativas.", schema: ErrorSchema },
       },
     },
-    async ({ body }, response) => {
-      if (deps.rateLimiter.isLocked(body.email)) throw new TooManyLoginAttemptsError();
+    async ({ body, ip }, response) => {
+      const key = { ip, email: body.email };
+      const verdict = deps.rateLimiter.check(key);
+      if (!verdict.allowed) {
+        response.setHeader("Retry-After", String(verdict.retryAfterSeconds ?? 1));
+        throw new TooManyLoginAttemptsError();
+      }
       try {
         const session = await login(deps, body);
-        deps.rateLimiter.registerSuccess(body.email);
+        deps.rateLimiter.registerSuccess(key);
         response.json(session);
       } catch (error) {
-        if (error instanceof InvalidCredentialsError) deps.rateLimiter.registerFailure(body.email);
+        if (error instanceof InvalidCredentialsError) deps.rateLimiter.registerFailure(key);
         throw error;
       }
-    },
-  );
-
-  api.route(
-    {
-      method: "post",
-      path: "/auth/register",
-      tag,
-      access: "public",
-      summary: "Cadastro de técnico.",
-      body: RegisterBody,
-      responses: {
-        201: { description: "Conta criada e sessão iniciada.", schema: SessionSchema },
-        400: errorResponses.validation,
-        409: { description: "E-mail já cadastrado.", schema: ErrorSchema },
-      },
-    },
-    async ({ body }, response) => {
-      response.status(201).json(await register(deps, body));
     },
   );
 

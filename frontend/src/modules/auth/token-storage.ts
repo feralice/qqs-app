@@ -1,14 +1,7 @@
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
 import type { AuthUser } from "@qqs/contracts";
 
-const store = Platform.OS === "web"
-  ? {
-      getItemAsync: async (key: string) => globalThis.localStorage?.getItem(key) ?? null,
-      setItemAsync: async (key: string, value: string) => globalThis.localStorage?.setItem(key, value),
-      deleteItemAsync: async (key: string) => globalThis.localStorage?.removeItem(key),
-    }
-  : SecureStore;
+const store = SecureStore;
 
 const ACCESS_TOKEN_KEY = "qqs.accessToken";
 const REFRESH_TOKEN_KEY = "qqs.refreshToken";

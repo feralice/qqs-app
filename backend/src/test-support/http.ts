@@ -5,6 +5,7 @@ import { createApp } from "../presentation/app.js";
 import { createTestDatabase } from "../infrastructure/db/test-database.js";
 import { seedDevelopmentData } from "../infrastructure/db/seed.js";
 import { createLogger } from "../infrastructure/logging/logger.js";
+import type { Clock } from "../application/common/clock.js";
 
 export type TestRole = "employee" | "supervisor";
 
@@ -13,10 +14,14 @@ const credentials: Record<TestRole, { email: string; password: string }> = {
   supervisor: { email: "admin1@qqs.app", password: "Admin123!" },
 };
 
-export async function createTestApp(): Promise<Express> {
+export function fixedClock(iso: string): Clock {
+  return { now: () => new Date(iso) };
+}
+
+export async function createTestApp(options: { clock?: Clock } = {}): Promise<Express> {
   const db = await createTestDatabase();
   await seedDevelopmentData(db);
-  return createApp({ db, jwtSecret: "test-secret", logger: createLogger("silent") });
+  return createApp({ db, jwtSecret: "test-secret", logger: createLogger("silent"), clock: options.clock });
 }
 
 export async function call(app: Express, options: RequestOptions) {

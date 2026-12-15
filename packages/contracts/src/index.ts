@@ -110,6 +110,12 @@ export type ArrivalLocation = {
   accuracy?: number;
 };
 
+// A fix whose error margin is wider than the radius cannot prove presence, so it counts as outside.
+export function isOutsideRadius(client: ClientLocation, location: ArrivalLocation): boolean {
+  return distanceMeters(client, location) > client.radiusMeters
+    || (location.accuracy !== undefined && location.accuracy > client.radiusMeters);
+}
+
 export type EmployeeSummary = {
   id: UserId;
   name: string;
@@ -247,8 +253,6 @@ export type RegisterRequest = {
   password: string;
 };
 
-export type RegisterResponse = LoginResponse;
-
 export type AdminDashboardCounts = {
   scheduled: number;
   inProgress: number;
@@ -277,3 +281,23 @@ export type AdminDashboardSummary = {
   lastUpdatedAt: string;
   isLoaded: boolean;
 };
+
+// Server-side input caps. The app enforces the same values so queued field data is never rejected for size.
+export const LIMITS = {
+  name: 120,
+  email: 254,
+  password: { min: 8, max: 72 },
+  loginPassword: 256,
+  shortText: 500,
+  longText: 5000,
+  id: 128,
+  listItems: 50,
+  teamMembers: 20,
+  refreshToken: 2048,
+  cnpj: 32,
+  timestamp: 64,
+  photoUri: 400_000,
+  clientPhotoUri: 450_000,
+  accuracyMeters: 100_000,
+  radiusMeters: 100_000,
+} as const;

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createTestDatabase } from "../db/test-database.js";
 import { seedDevelopmentData } from "../db/seed.js";
 import { DrizzleVisitRepository } from "./drizzle-visit-repository.js";
+import { VisitChangedConcurrentlyError } from "../../domain/visits/visit.js";
 
 async function repository() {
   const db = await createTestDatabase();
@@ -85,9 +86,45 @@ test("save stores the team and list finds the visit for every member", async () 
 test("save drops technicians removed from the team", async () => {
   const repo = await repository();
   const current = await repo.findById("visit-001");
-  await repo.save({ ...current!, employeeIds: ["employee-001", "employee-002"] });
-  const saved = await repo.save({ ...current!, employeeIds: ["employee-001"] });
+  const widened = await repo.save({ ...current!, employeeIds: ["employee-001", "employee-002"] });
+  const saved = await repo.save({ ...widened, employeeIds: ["employee-001"] });
 
   assert.deepEqual(saved.employeeIds, ["employee-001"]);
   assert.deepEqual(await repo.list({ employeeId: "employee-002" }), []);
+});
+
+test("saving the first of two copies read concurrently succeeds and the second is rejected", async () => {
+  const repo = await repository();
+  const first = await repo.findById("visit-001");
+  const second = await repo.findById("visit-001");
+
+  await repo.save({ ...first!, status: "completed", leftAt: "2026-09-21T14:05:00.000Z", finishedAt: "2026-09-21T14:05:00.000Z" });
+
+  await assert.rejects(
+    repo.save({ ...second!, employeeIds: ["employee-002"], employeeId: "employee-002" }),
+    VisitChangedConcurrentlyError,
+  );
+  const stored = await repo.findById("visit-001");
+  assert.equal(stored?.status, "completed");
+  assert.equal(stored?.leftAt, "2026-09-21T14:05:00.000Z");
+  assert.equal(stored?.employeeId, "employee-001");
+  assert.deepEqual(stored?.employeeIds, ["employee-001"]);
+});
+
+test("each save advances the version so the saved copy can be saved again", async () => {
+  const repo = await repository();
+  const current = await repo.findById("visit-001");
+  const saved = await repo.save({ ...current!, description: "primeira" });
+  const again = await repo.save({ ...saved, description: "segunda" });
+
+  assert.equal(saved.version, current!.version! + 1);
+  assert.equal(again.description, "segunda");
+});
+
+test("saving a new visit over an existing id is rejected instead of overwriting it", async () => {
+  const repo = await repository();
+  const { version: _version, ...withoutVersion } = (await repo.findById("visit-001"))!;
+
+  await assert.rejects(repo.save({ ...withoutVersion, status: "completed" }), VisitChangedConcurrentlyError);
+  assert.equal((await repo.findById("visit-001"))?.status, "assigned");
 });

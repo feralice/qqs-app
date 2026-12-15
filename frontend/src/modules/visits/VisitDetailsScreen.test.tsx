@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import React from "react";
 import { create, act } from "react-test-renderer";
 
-import type { VisitDetails, EmployeeSummary, VisitPhoto } from "@qqs/contracts";
+import { LIMITS, type VisitDetails, type EmployeeSummary, type VisitPhoto } from "@qqs/contracts";
 
+import { ArrivalJustification } from "./ArrivalJustification";
 import { VisitDetailsScreen } from "./VisitDetailsScreen";
 import { VisitStore } from "./visit-store";
 import { SyncQueue } from "../sync/sync-queue";
@@ -369,4 +370,75 @@ test("a visit that has not started offers to reschedule and shows the new date",
 test("a visit in progress cannot be rescheduled", () => {
   const tree = renderReschedule("in_progress", async () => sampleVisit);
   assert.equal(tree.root.findAllByProps({ accessibilityLabel: "Reagendar visita" }).length, 0);
+});
+
+test("tapping check-out twice records a single check-out", async () => {
+  const inProgressVisit: VisitDetails = {
+    ...sampleVisit,
+    status: "in_progress",
+    arrival: { arrivedAt: "2026-09-22T13:05:00.000Z", location: { latitude: -3.1019, longitude: -60.025 } },
+    syncStatus: "synced",
+  };
+  const store = new VisitStore();
+  await store.set(inProgressVisit);
+  let finishes = 0;
+  let tree: ReturnType<typeof create>;
+  await act(async () => {
+    tree = create(
+      React.createElement(VisitDetailsScreen, {
+        visit: inProgressVisit,
+        store,
+        queue: new SyncQueue(),
+        api: {
+          createVisit: async () => sampleVisit,
+          startVisit: async () => inProgressVisit,
+          finishVisit: async () => {
+            finishes++;
+            return { ...inProgressVisit, status: "completed" as const, syncStatus: "synced" as const };
+          },
+        },
+        locationProvider: {
+          getArrivalLocation: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 15));
+            return { status: "granted" as const, location: { latitude: -3.102, longitude: -60.026 } };
+          },
+        },
+        availableEmployees: dummyEmployees,
+      }),
+    );
+  });
+  const button = tree!.root.findAll((node) => node.props.label === "Marcar Saída")[0];
+  await act(async () => {
+    await Promise.all([button.props.onPress(), button.props.onPress()]);
+  });
+
+  assert.equal(finishes, 1);
+});
+
+test("visit text inputs are limited to the server caps", async () => {
+  const inProgressVisit: VisitDetails = { ...sampleVisit, status: "in_progress", syncStatus: "synced" };
+  let tree: ReturnType<typeof create>;
+  await act(async () => {
+    tree = create(
+      React.createElement(VisitDetailsScreen, {
+        visit: inProgressVisit,
+        store: new VisitStore(),
+        queue: new SyncQueue(),
+        api: { createVisit: async () => sampleVisit, startVisit: async () => inProgressVisit, finishVisit: async () => inProgressVisit },
+        locationProvider: { getArrivalLocation: async () => ({ status: "denied" as const }) },
+        availableEmployees: dummyEmployees,
+      }),
+    );
+  });
+  const description = tree!.root.find((node) => node.props.accessibilityLabel === "Descrição do serviço executado" && typeof node.props.onChangeText === "function");
+  assert.equal(description.props.maxLength, LIMITS.longText);
+});
+
+test("the arrival justification is limited to the server cap", () => {
+  let tree: ReturnType<typeof create>;
+  act(() => {
+    tree = create(React.createElement(ArrivalJustification, { distanceMeters: 900, radiusMeters: 200, onConfirm: () => undefined, onCancel: () => undefined }));
+  });
+  const input = tree!.root.find((node) => node.props.accessibilityLabel === "Justificativa da chegada" && typeof node.props.onChangeText === "function");
+  assert.equal(input.props.maxLength, LIMITS.longText);
 });

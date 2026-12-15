@@ -1,16 +1,20 @@
 import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import { LIMITS } from "@qqs/contracts";
 
 import { theme } from "../../shared/ui/theme";
+import { describeArrivalIssue } from "./arrival";
 
 export function ArrivalJustification({
   distanceMeters,
+  accuracyMeters,
   radiusMeters,
   loading = false,
   onConfirm,
   onCancel,
 }: {
   distanceMeters?: number;
+  accuracyMeters?: number;
   radiusMeters?: number;
   loading?: boolean;
   onConfirm: (justification: string) => void;
@@ -32,9 +36,7 @@ export function ArrivalJustification({
       }}
     >
       <Text style={{ color: theme.colors.text, fontSize: theme.font.lg, fontWeight: "700" }}>
-        {distanceMeters === undefined
-          ? "Localização indisponível"
-          : `Você está a ${distanceMeters} m da empresa (raio de ${radiusMeters} m)`}
+        {describeArrivalIssue({ distanceMeters, accuracyMeters }, radiusMeters)}
       </Text>
       <Text style={{ color: theme.colors.text }}>
         Explique o motivo para registrar a chegada. A visita ficará marcada para conferência do gestor.
@@ -42,6 +44,7 @@ export function ArrivalJustification({
       <TextInput
         accessibilityLabel="Justificativa da chegada"
         placeholder="Justificativa"
+        maxLength={LIMITS.longText}
         multiline
         value={text}
         onChangeText={setText}

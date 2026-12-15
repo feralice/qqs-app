@@ -1,12 +1,13 @@
 import bcrypt from "bcryptjs";
 
+import { BCRYPT_COST } from "../security/bcrypt-password-hasher.js";
 import type { Database } from "./database.js";
 import { clientSystems, clients, users, visitEmployees, visits } from "./schema.js";
 
 let passwordHashes: Promise<{ admin: string; technician: string }> | undefined;
 
 function hashes() {
-  passwordHashes ??= Promise.all([bcrypt.hash("Admin123!", 10), bcrypt.hash("Tecnico123!", 10)]).then(
+  passwordHashes ??= Promise.all([bcrypt.hash("Admin123!", BCRYPT_COST), bcrypt.hash("Tecnico123!", BCRYPT_COST)]).then(
     ([admin, technician]) => ({ admin, technician }),
   );
   return passwordHashes;

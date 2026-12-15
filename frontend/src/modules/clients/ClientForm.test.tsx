@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { act, create } from "react-test-renderer";
-import type { ClientSummary, CreateClientRequest } from "@qqs/contracts";
+import { LIMITS, type ClientSummary, type CreateClientRequest } from "@qqs/contracts";
 
 import { ClientForm, parseDecimal } from "./ClientForm";
 
@@ -165,4 +165,16 @@ test("ClientForm keeps a saved address and point when switching to CEP and back"
   assert.equal(submitted[0]?.address, "Distrito Industrial, Manaus");
   assert.equal(submitted[0]?.latitude, -3.1);
   assert.equal(submitted[0]?.radiusMeters, 150);
+});
+
+test("ClientForm limits the fields to the server caps and refuses an address too long", async () => {
+  const { input, type, press, submitted, text } = await render();
+  assert.equal(input("Razão social").props.maxLength, LIMITS.name);
+  assert.equal(input("CNPJ").props.maxLength, LIMITS.cnpj);
+  await fillValid(type);
+  await type("Complemento", "x".repeat(LIMITS.shortText));
+  await press("Estou no local: usar GPS");
+  await press("Salvar empresa");
+  assert.equal(submitted.length, 0);
+  assert.match(text(), /Endereço muito longo/);
 });

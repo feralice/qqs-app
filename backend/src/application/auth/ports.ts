@@ -18,6 +18,8 @@ export type EmployeeAdminRepository = UserRepository & {
 export type PasswordHasher = {
   hash(plainText: string): Promise<string>;
   compare(plainText: string, hash: string): Promise<boolean>;
+  needsRehash(hash: string): boolean;
+  dummyCompare(plainText: string): Promise<void>;
 };
 
 export type AccessTokenPayload = Actor;
@@ -29,11 +31,23 @@ export type TokenService = {
 
 export type StoredRefreshToken = {
   userId: UserId;
+  familyId: string;
   expiresAt: string;
 };
 
+export type RefreshTokenConsumption =
+  | { status: "ok"; entry: StoredRefreshToken }
+  | { status: "reused"; familyId: string }
+  | { status: "unknown" };
+
 export type RefreshTokenRepository = {
   save(token: string, entry: StoredRefreshToken): Promise<void>;
-  find(token: string): Promise<StoredRefreshToken | undefined>;
+  rotate(
+    oldToken: string,
+    newToken: string,
+    entry: { expiresAt: string },
+    now: Date,
+  ): Promise<RefreshTokenConsumption>;
+  revokeFamily(familyId: string): Promise<void>;
   revoke(token: string): Promise<void>;
 };

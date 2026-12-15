@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { VisitPhoto } from "@qqs/contracts";
+import { LIMITS, type VisitPhoto } from "@qqs/contracts";
 
 import { pickPhotoFromDevice, type PhotoPickResult, type PhotoSource } from "../../device/photo-source";
 import { theme } from "../theme";
@@ -25,7 +25,9 @@ export function PhotoEvidencePicker({
   pickPhoto = pickPhotoFromDevice,
 }: PhotoEvidencePickerProps) {
   const [notice, setNotice] = useState<string>();
+  const full = photos.length >= LIMITS.listItems;
   async function handleCapture(source: PhotoSource) {
+    if (full) return;
     setNotice(undefined);
     let result: PhotoPickResult;
     try {
@@ -71,8 +73,10 @@ export function PhotoEvidencePicker({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Tirar foto com a câmera"
+            accessibilityState={{ disabled: full }}
+            disabled={full}
             onPress={() => handleCapture("camera")}
-            style={styles.actionButton}
+            style={[styles.actionButton, full && styles.actionButtonDisabled]}
           >
             <Ionicons name="camera-outline" size={18} color={theme.colors.primary} />
             <Text style={styles.actionText}>Tirar Foto</Text>
@@ -81,13 +85,19 @@ export function PhotoEvidencePicker({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Escolher foto da galeria"
+            accessibilityState={{ disabled: full }}
+            disabled={full}
             onPress={() => handleCapture("gallery")}
-            style={styles.actionButton}
+            style={[styles.actionButton, full && styles.actionButtonDisabled]}
           >
             <Ionicons name="images-outline" size={18} color={theme.colors.primary} />
             <Text style={styles.actionText}>Galeria</Text>
           </Pressable>
         </View>
+      )}
+
+      {editable && full && (
+        <Text style={styles.notice}>{`Limite de ${LIMITS.listItems} fotos por visita atingido. Remova uma para adicionar outra.`}</Text>
       )}
 
       {notice && <Text accessibilityRole="alert" style={styles.notice}>{notice}</Text>}
@@ -124,6 +134,7 @@ export function PhotoEvidencePicker({
               <TextInput
                 accessibilityLabel="Legenda da foto"
                 editable={editable}
+                maxLength={LIMITS.shortText}
                 onChangeText={(text) => onUpdateCaption(photo.id, text)}
                 placeholder="Adicione uma legenda para a foto..."
                 placeholderTextColor={theme.colors.textSubtle}

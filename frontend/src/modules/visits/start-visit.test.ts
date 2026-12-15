@@ -143,3 +143,20 @@ test("startVisit on a visit created offline sends the creation first", async () 
 
   assert.deepEqual(calls, ["create", "start"]);
 });
+
+test("startVisit generates a distinct operation id even for the same instant", async () => {
+  const ids: string[] = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { store, queue } = await setup();
+    await startVisit({
+      visitId: "visit-001",
+      now: "2026-09-21T13:15:00.000Z",
+      arrival: outside,
+      justification: "Portaria afastada",
+      queue,
+      store,
+      api: { ...otherSyncCalls, startVisit: async (_id, payload) => { ids.push(payload.operationId); return store.get("visit-001")!; } },
+    });
+  }
+  assert.notEqual(ids[0], ids[1]);
+});

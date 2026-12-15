@@ -47,8 +47,8 @@ export function registerVisitRoutes(
       summary: "Lista funcionários ativos (para acompanhantes e atribuição).",
       responses: { 200: { description: "Funcionários ativos.", schema: EmployeeListSchema } },
     },
-    async (_input, response) => {
-      response.json({ items: await listEmployees(deps.users) });
+    async ({ auth }, response) => {
+      response.json({ items: await listEmployees(deps.users, auth) });
     },
   );
 
@@ -95,6 +95,7 @@ export function registerVisitRoutes(
         200: { description: "Visita já existia com este id.", schema: VisitDetailsSchema },
         400: errorResponses.validation,
         404: errorResponses.notFound,
+        409: errorResponses.conflict,
       },
     },
     async ({ body, auth }, response) => {
@@ -135,6 +136,7 @@ export function registerVisitRoutes(
         location: body.location,
         clientLocation: current.clientLocation,
         justification: body.justification,
+        now: deps.clock.now(),
       });
       response.json(toVisitDetails({ ...current, ...visit }));
     },
@@ -157,16 +159,18 @@ export function registerVisitRoutes(
     },
     async ({ params, body, auth }, response) => {
       const current = await getVisibleVisit(deps.visits, params.id, auth);
-      const visit = await finishVisit(deps.visits, {
+      const now = deps.clock.now();
+      const visit = await finishVisit({ visits: deps.visits, users: deps.users }, {
         visitId: current.id,
         clientId: current.clientId,
         employeeId: current.employeeId,
         operationId: body.operationId ?? randomUUID(),
-        finishedAt: body.finishedAt ?? deps.clock.now().toISOString(),
+        finishedAt: body.finishedAt ?? now.toISOString(),
         location: body.location,
         description: body.description,
         attendants: body.attendants,
         photos: body.photos,
+        now,
       });
       response.json(toVisitDetails({ ...current, ...visit }));
     },

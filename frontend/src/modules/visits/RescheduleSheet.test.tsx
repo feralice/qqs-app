@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import React from "react";
 import { act, create } from "react-test-renderer";
 
+import { LIMITS } from "@qqs/contracts";
+
 import { RescheduleSheet } from "./RescheduleSheet";
 
 async function render(onConfirm: (input: { scheduledFor: string; reason: string }) => Promise<void> | void) {
@@ -41,4 +43,9 @@ test("RescheduleSheet explains a failure in plain words", async () => {
   await press("Motivo: Cliente em reunião");
   await press("Confirmar novo horário");
   assert.match(JSON.stringify(tree.toJSON()), /Não foi possível reagendar/);
+});
+
+test("RescheduleSheet limits the reason to the server cap", async () => {
+  const { tree } = await render(() => undefined);
+  assert.equal(tree.root.findByProps({ label: "Ou escreva o motivo" }).props.maxLength, LIMITS.shortText);
 });

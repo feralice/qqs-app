@@ -1,6 +1,7 @@
 import type { OperationId, StartVisitRequest } from "@qqs/contracts";
 
 import type { SyncQueue } from "../sync/sync-queue";
+import { createLocalId } from "../sync/local-id";
 import { syncPending, type SyncApi } from "../sync/sync-runner";
 import type { ArrivalEvaluation } from "./arrival";
 import type { VisitStore } from "./visit-store";
@@ -15,8 +16,8 @@ export type StartVisitInput = {
   api: SyncApi;
 };
 
-function operationIdFor(visitId: string, arrivedAt: string): OperationId {
-  return `visit-start:${visitId}:${arrivedAt}`;
+function operationIdFor(visitId: string): OperationId {
+  return `visit-start:${visitId}:${createLocalId()}`;
 }
 
 export async function startVisit(input: StartVisitInput): Promise<{ syncStatus: "synced" | "pending" }> {
@@ -25,7 +26,7 @@ export async function startVisit(input: StartVisitInput): Promise<{ syncStatus: 
     throw new Error("justification required");
   }
 
-  const operationId = operationIdFor(input.visitId, input.now);
+  const operationId = operationIdFor(input.visitId);
   const request: StartVisitRequest = {
     operationId,
     arrivedAt: input.now,

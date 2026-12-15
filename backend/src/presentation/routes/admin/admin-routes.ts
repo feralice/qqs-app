@@ -111,10 +111,11 @@ export function registerAdminRoutes(api: ApiRouter, deps: AdminRouteDeps): void 
         200: { description: "Visita reatribuída.", schema: VisitDetailsSchema },
         400: errorResponses.validation,
         404: errorResponses.notFound,
+        409: errorResponses.conflict,
       },
     },
-    async ({ params, body }, response) => {
-      response.json(toVisitDetails(await actions.reassignVisit({ visitId: params.id, ...body })));
+    async ({ params, body, auth }, response) => {
+      response.json(toVisitDetails(await actions.reassignVisit({ visitId: params.id, actorId: auth.sub, ...body })));
     },
   );
 
@@ -128,8 +129,8 @@ export function registerAdminRoutes(api: ApiRouter, deps: AdminRouteDeps): void 
       body: ResolveAlertBody,
       responses: { 200: { description: "Alerta resolvido.", schema: ResolvedAlertSchema }, 400: errorResponses.validation },
     },
-    async ({ params, body }, response) => {
-      response.json(await actions.resolveAlert({ alertId: params.id, ...body }));
+    async ({ params, body, auth }, response) => {
+      response.json(await actions.resolveAlert({ alertId: params.id, actorId: auth.sub, ...body }));
     },
   );
 }

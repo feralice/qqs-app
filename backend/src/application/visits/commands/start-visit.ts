@@ -7,16 +7,17 @@ import type {
   VisitId,
 } from "@qqs/contracts";
 
+import { OperationIdReusedError } from "../../../domain/common/errors.js";
 import {
   InvalidArrivalDataError,
   JustificationRequiredError,
   VisitAlreadyFinishedError,
   VisitAlreadyStartedError,
   type Visit,
-  OperationIdReusedError,
 } from "../../../domain/visits/visit.js";
-import { evaluateRadius, isValidArrivalData } from "../../../domain/visits/arrival.js";
+import { evaluateRadius, isValidArrivalData, resolveDeviceTime } from "../../../domain/visits/arrival.js";
 import type { VisitRepository } from "../ports.js";
+import { retryOnVisitConflict } from "../retry-on-visit-conflict.js";
 
 export type StartVisitInput = {
   visitId: VisitId;
@@ -27,12 +28,14 @@ export type StartVisitInput = {
   location?: ArrivalLocation;
   clientLocation: ClientLocation;
   justification?: string;
+  now: Date;
 };
 
-export async function startVisit(
-  repository: VisitRepository,
-  input: StartVisitInput,
-): Promise<Visit> {
+export function startVisit(repository: VisitRepository, input: StartVisitInput): Promise<Visit> {
+  return retryOnVisitConflict(() => startVisitOnce(repository, input));
+}
+
+async function startVisitOnce(repository: VisitRepository, input: StartVisitInput): Promise<Visit> {
   const appliedOperation = await repository.findByStartOperationId(
     input.operationId,
   );
@@ -41,13 +44,14 @@ export async function startVisit(
     return appliedOperation;
   }
 
-  if (!isValidArrivalData(input.arrivedAt, input.location)) {
+  const arrivedAt = resolveDeviceTime(input.arrivedAt, input.now);
+  if (!arrivedAt || !isValidArrivalData(input.arrivedAt, input.location)) {
     throw new InvalidArrivalDataError();
   }
 
   const radius = evaluateRadius(input.clientLocation, input.location);
   const justification = input.justification?.trim() || undefined;
-  if (radius.outsideRadius && !justification) {
+  if (radius.requiresJustification && !justification) {
     throw new JustificationRequiredError();
   }
 
@@ -65,7 +69,7 @@ export async function startVisit(
     clientId: input.clientId,
     employeeId: input.employeeId,
     status: "in_progress",
-    arrivedAt: input.arrivedAt,
+    arrivedAt,
     arrivalLocation: input.location,
     arrivalDistanceMeters: radius.distanceMeters,
     outsideRadius: radius.outsideRadius,

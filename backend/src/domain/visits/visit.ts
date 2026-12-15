@@ -47,6 +47,7 @@ export type Visit = {
   photos?: VisitPhoto[];
   finishedAt?: string;
   lastFinishOperationId?: OperationId;
+  version?: number;
 };
 
 export class VisitNotFoundError extends NotFoundError {
@@ -58,6 +59,12 @@ export class VisitNotFoundError extends NotFoundError {
 export class InvalidArrivalDataError extends ValidationError {
   constructor() {
     super("invalid arrival data");
+  }
+}
+
+export class InvalidDepartureDataError extends ValidationError {
+  constructor() {
+    super("invalid departure data");
   }
 }
 
@@ -85,9 +92,9 @@ export class JustificationRequiredError extends UnprocessableError {
   }
 }
 
-export class OperationIdReusedError extends ConflictError {
+export class VisitChangedConcurrentlyError extends ConflictError {
   constructor() {
-    super("operation id already used for another visit");
+    super("visit was changed concurrently");
   }
 }
 

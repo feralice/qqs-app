@@ -82,7 +82,33 @@ Para um aparelho na rede local, configure o endereço acessível da API:
 EXPO_PUBLIC_API_URL=http://192.168.0.10:3333 npm run dev:frontend
 ```
 
+Para testar o app Android em um celular físico pela rede local, inicie o backend com `HOST=0.0.0.0`: fora de produção o padrão agora é `127.0.0.1`.
+
 Com PostgreSQL, defina `DATABASE_URL` e `JWT_SECRET`. Veja as instruções e variáveis em [ambiente local](docs/desenvolvimento/ambiente-local.md).
+
+## Produção
+
+O backend recusa subir com configuração insegura. Em produção, defina:
+
+| Variável | Valor |
+|---|---|
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | URL do PostgreSQL gerenciado. Sem ela, o backend recusa o PGlite, a menos que `ALLOW_PGLITE_IN_PRODUCTION=true` |
+| `JWT_SECRET` | segredo com 32 caracteres ou mais, gerado com `openssl rand -base64 48`. O valor de exemplo é recusado |
+| `TRUST_PROXY` | `true` atrás de load balancer ou proxy reverso, para o limite de login ler o IP real |
+| `CORS_ORIGINS` | origens web permitidas, separadas por vírgula. O app Android não precisa |
+| `EXPOSE_API_DOCS` | `true` só se o Swagger deve ficar público |
+
+O app Android lê a API de `EXPO_PUBLIC_API_URL`, definida por perfil em `frontend/eas.json`, sempre com `https://`. Antes de publicar, confirme o `android.package` em `frontend/app.json`: ele não muda depois de publicado na Play Store.
+
+Antes do primeiro deploy, confira também:
+
+- `TRUST_PROXY=true` é obrigatório atrás de load balancer. Sem ele, todos os clientes caem no mesmo IP do balanceador, e 30 logins com falha bloqueiam o login de todo mundo por 15 minutos.
+- A migração `0006_refresh_token_families` apaga os refresh tokens existentes: no deploy, cada sessão aberta sai uma única vez e a pessoa precisa entrar de novo.
+- Operações ainda não sincronizadas continuam guardadas no armazenamento local do aparelho depois do logout e só são enviadas quando o mesmo usuário entrar outra vez.
+- Troque o endereço de exemplo `https://api.exemplo.com.br` em `frontend/eas.json` pela URL real da API antes de gerar builds de produção.
+
+Os PDFs de checklist e as transcrições do cliente saíram do controle de versão, mas continuam no histórico antigo do git.
 
 ## Verificar o projeto
 

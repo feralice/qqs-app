@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import type { ClientSummary, EmployeeSummary } from "@qqs/contracts";
+import { LIMITS, type ClientSummary, type EmployeeSummary } from "@qqs/contracts";
 
 import { Button } from "../../shared/ui/components/Button";
 import { Banner } from "../../shared/ui/components/Feedback";
@@ -52,7 +52,10 @@ export function AdminScheduleModal({
   }, [employees]);
 
   function toggle(employeeId: string) {
-    setSelectedIds((current) => (current.includes(employeeId) ? current.filter((id) => id !== employeeId) : [...current, employeeId]));
+    setSelectedIds((current) => {
+      if (current.includes(employeeId)) return current.filter((id) => id !== employeeId);
+      return current.length >= LIMITS.teamMembers ? current : [...current, employeeId];
+    });
   }
 
   async function handleSubmit() {

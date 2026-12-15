@@ -132,3 +132,27 @@ test("a technician cannot add colleagues to their own visit", async () => {
 
   assert.deepEqual(visit.employeeIds, ["tech-1"]);
 });
+
+test("two concurrent creations with the same id both answer with the stored visit", async () => {
+  const d = deps();
+  const request = { actor: technician, id: "offline-race", clientId: client.id };
+
+  const [first, second] = await Promise.all([createVisit(d, request), createVisit(d, request)]);
+
+  assert.deepEqual([first.created, second.created].sort(), [false, true]);
+  assert.equal(first.visit.id, "offline-race");
+  assert.equal(second.visit.id, "offline-race");
+});
+
+test("losing a creation race on an id owned by another technician does not reveal it", async () => {
+  const d = deps();
+
+  const results = await Promise.allSettled([
+    createVisit(d, { actor: supervisor, id: "race-other", clientId: client.id, employeeId: "tech-2" }),
+    createVisit(d, { actor: technician, id: "race-other", clientId: client.id }),
+  ]);
+
+  assert.equal(results[0].status, "fulfilled");
+  assert.equal(results[1].status, "rejected");
+  assert.ok((results[1] as PromiseRejectedResult).reason instanceof VisitNotFoundError);
+});

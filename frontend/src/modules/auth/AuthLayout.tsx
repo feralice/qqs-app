@@ -15,7 +15,7 @@ export function AuthLayout({
   title: string;
   subtitle: string;
   children: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const { gutter } = useLayout();
@@ -38,7 +38,7 @@ export function AuthLayout({
         </View>
         <View style={[styles.cardWrap, width]}>
           <View style={styles.card}>{children}</View>
-          <View style={styles.footer}>{footer}</View>
+          {footer && <View style={styles.footer}>{footer}</View>}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

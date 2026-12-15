@@ -25,11 +25,17 @@ export const users = pgTable("users", {
   createdAt: createdAt(),
 });
 
-export const refreshTokens = pgTable("refresh_tokens", {
-  token: text("token").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id),
-  expiresAt: timestampColumn("expires_at").notNull(),
-});
+export const refreshTokens = pgTable(
+  "refresh_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: text("user_id").notNull().references(() => users.id),
+    familyId: text("family_id").notNull(),
+    expiresAt: timestampColumn("expires_at").notNull(),
+    consumedAt: timestampColumn("consumed_at"),
+  },
+  (table) => [index("refresh_tokens_family_id_idx").on(table.familyId)],
+);
 
 export const clients = pgTable("clients", {
   id: text("id").primaryKey(),
@@ -79,6 +85,7 @@ export const visits = pgTable("visits", {
   reschedules: jsonb("reschedules").$type<VisitReschedule[]>(),
   finishedAt: timestampColumn("finished_at"),
   lastFinishOperationId: text("last_finish_operation_id").unique(),
+  version: integer("version").notNull().default(1),
   createdAt: createdAt(),
   updatedAt: timestampColumn("updated_at").notNull().defaultNow(),
 });
@@ -100,6 +107,7 @@ export const visitEmployees = pgTable(
 export const processedOperations = pgTable("processed_operations", {
   operationId: text("operation_id").primaryKey(),
   action: text("action").notNull(),
+  actorId: text("actor_id"),
   result: jsonb("result").notNull(),
   createdAt: createdAt(),
 });

@@ -43,3 +43,14 @@ test("supervisors create and deactivate technicians without exposing credentials
   const protectedAccount = await authedCall(app, supervisor, { method: "DELETE", url: `/admin/employees/${supervisorId}` });
   assert.equal(protectedAccount.statusCode, 404);
 });
+
+test("employee creation enforces name length and password policy", async () => {
+  const app = await createTestApp();
+  const supervisor = await login(app, "supervisor");
+  const valid = { name: "Técnico", email: "limites@example.test", password: "senha-teste" };
+  const create = (body: object) => authedCall(app, supervisor, { method: "POST", url: "/admin/employees", body });
+
+  assert.equal((await create({ ...valid, name: "n".repeat(121) })).statusCode, 400);
+  assert.equal((await create({ ...valid, password: "1234567" })).statusCode, 400);
+  assert.equal((await create({ ...valid, password: "a".repeat(73) })).statusCode, 400);
+});

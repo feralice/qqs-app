@@ -1,5 +1,6 @@
 import cors from "cors";
 import express, { type Express } from "express";
+import helmet from "helmet";
 import swaggerUi from "swagger-ui-express";
 
 import { registerEmployeeRoutes } from "./routes/admin/employee-routes.js";
@@ -23,21 +24,36 @@ import { requestLogger } from "./http/request-logger.js";
 import { buildOpenApiDocument } from "./http/openapi.js";
 import { listEmployees } from "../application/auth/queries/list-employees.js";
 import { systemClock } from "../infrastructure/clock/system-clock.js";
+import type { Clock } from "../application/common/clock.js";
 import { CsvExporter } from "../infrastructure/csv/csv.js";
 import { DrizzleIdempotencyStore } from "../infrastructure/idempotency/drizzle-idempotency-store.js";
 import { createLogger, type Logger } from "../infrastructure/logging/logger.js";
 
 export type AppDependencies = {
   db: Database;
-  jwtSecret?: string;
+  jwtSecret: string;
   logger?: Logger;
+  corsOrigins?: string[];
+  exposeApiDocs?: boolean;
+  trustProxy?: boolean;
+  production?: boolean;
+  clock?: Clock;
 };
 
-export function createApp({ db, jwtSecret, logger = createLogger() }: AppDependencies): Express {
+export function createApp({
+  db,
+  jwtSecret,
+  logger = createLogger(),
+  corsOrigins = [],
+  exposeApiDocs = true,
+  trustProxy = false,
+  production = false,
+  clock = systemClock,
+}: AppDependencies): Express {
   const users = new DrizzleUserRepository(db);
   const clients = new DrizzleClientRepository(db);
   const visits = new DrizzleVisitRepository(db);
-  const tokens = new JwtTokenService(jwtSecret ?? process.env.JWT_SECRET ?? "dev-only-secret-troque-em-producao");
+  const tokens = new JwtTokenService(jwtSecret);
 
   const hasher = new BcryptPasswordHasher();
   const requireLogin = authenticate(tokens, users);
@@ -57,14 +73,14 @@ export function createApp({ db, jwtSecret, logger = createLogger() }: AppDepende
   registerEmployeeRoutes(api, { users, hasher });
   registerClientRoutes(api, clients);
   const idempotency = new DrizzleIdempotencyStore(db);
-  registerVisitRoutes(api, { visits, users, clients, clock: systemClock, idempotency });
+  registerVisitRoutes(api, { visits, users, clients, clock, idempotency });
   registerAdminRoutes(api, {
     visits,
     idempotency,
     users,
     exporter: new CsvExporter(),
     employees: { list: () => listEmployees(users) },
-    clock: systemClock,
+    clock,
   });
 
   const openApi = buildOpenApiDocument(api.routes, {
@@ -74,17 +90,18 @@ export function createApp({ db, jwtSecret, logger = createLogger() }: AppDepende
   });
 
   const app = express();
+  if (trustProxy) app.set("trust proxy", 1);
   app.use(requestLogger(logger));
-  app.use((_request, response, next) => {
-    response.setHeader("Access-Control-Allow-Private-Network", "true");
-    next();
-  });
-  app.use(cors({ origin: true, credentials: true }));
+  // Outside production the docs are opened over plain HTTP on a LAN IP, where this directive breaks Swagger UI.
+  app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: production ? [] : null } } }));
+  app.use(cors({ origin: corsOrigins, credentials: true }));
   app.use(express.json({ limit: "512kb" }));
-  app.get("/openapi.json", (_request, response) => {
-    response.json(openApi);
-  });
-  app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApi, { customSiteTitle: "QQS App API" }));
+  if (exposeApiDocs) {
+    app.get("/openapi.json", (_request, response) => {
+      response.json(openApi);
+    });
+    app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApi, { customSiteTitle: "QQS App API" }));
+  }
   app.use(api.router);
   app.use(notFoundHandler);
   app.use(errorHandler(logger));

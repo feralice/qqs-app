@@ -1,3 +1,5 @@
+import { STATUS_CODES } from "node:http";
+
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import type { Logger } from "pino";
 
@@ -19,6 +21,12 @@ export const notFoundHandler: RequestHandler = (request, _response, next) => {
   next(new NotFoundError(`route not found: ${request.method} ${request.path}`));
 };
 
+function isExposedClientError(error: unknown): error is { status: number } {
+  if (typeof error !== "object" || error === null) return false;
+  const { status, expose } = error as { status?: unknown; expose?: unknown };
+  return typeof status === "number" && status >= 400 && status <= 499 && expose === true;
+}
+
 export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (error, _request, response, _next) => {
     if (error instanceof AppError) {
@@ -29,6 +37,11 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
     }
     if (error instanceof SyntaxError && "status" in error && error.status === 400) {
       response.status(400).json({ error: "malformed json body" } satisfies ErrorBody);
+      return;
+    }
+    if (isExposedClientError(error)) {
+      const message = error.status === 413 ? "payload too large" : (STATUS_CODES[error.status] ?? "bad request").toLowerCase();
+      response.status(error.status).json({ error: message } satisfies ErrorBody);
       return;
     }
     logger.error({ err: error }, "unhandled error");

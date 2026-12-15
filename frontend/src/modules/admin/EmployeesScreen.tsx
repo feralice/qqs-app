@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { EmployeeSummary } from "@qqs/contracts";
+import { LIMITS, type EmployeeSummary } from "@qqs/contracts";
 
 import { ApiError } from "../../shared/http/api-error";
 import { Avatar } from "../../shared/ui/components/Avatar";
@@ -58,8 +58,12 @@ export function EmployeesScreen({ api, onBack }: { api: Api; onBack?: () => void
     setFailure(undefined);
     const { id, password } = editor;
     const profile = { name: editor.name.trim(), email: editor.email.trim() };
-    if (!profile.name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email) || (!id && password.length < 6)) {
-      setFailure("Informe nome, e-mail válido e, para uma nova conta, senha com pelo menos 6 caracteres.");
+    if (!profile.name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email) || (!id && password.length < 8)) {
+      setFailure("Informe nome, e-mail válido e, para uma nova conta, senha com pelo menos 8 caracteres.");
+      return;
+    }
+    if (!id && new TextEncoder().encode(password).length > 72) {
+      setFailure("A senha pode ter no máximo 72 bytes (cerca de 72 caracteres sem acentos).");
       return;
     }
     setPending(true);
@@ -139,11 +143,11 @@ export function EmployeesScreen({ api, onBack }: { api: Api; onBack?: () => void
         }>
         {editor && (
           <>
-            <TextField label="Nome" icon="person-outline" value={editor.name} editable={!pending} onChangeText={(name) => setEditor({ ...editor, name })} />
-            <TextField label="E-mail" icon="mail-outline" value={editor.email} editable={!pending} autoCapitalize="none" keyboardType="email-address"
+            <TextField label="Nome" icon="person-outline" maxLength={LIMITS.name} value={editor.name} editable={!pending} onChangeText={(name) => setEditor({ ...editor, name })} />
+            <TextField label="E-mail" icon="mail-outline" maxLength={LIMITS.email} value={editor.email} editable={!pending} autoCapitalize="none" keyboardType="email-address"
               onChangeText={(email) => setEditor({ ...editor, email })} />
             {!editor.id && (
-              <TextField label="Senha inicial" icon="lock-closed-outline" hint="Mínimo de 6 caracteres" value={editor.password} editable={!pending} secureTextEntry
+              <TextField label="Senha inicial" icon="lock-closed-outline" hint="Mínimo de 8 caracteres" maxLength={LIMITS.password.max} value={editor.password} editable={!pending} secureTextEntry
                 onChangeText={(password) => setEditor({ ...editor, password })} />
             )}
             {failure && <Banner tone="danger" message={failure} />}

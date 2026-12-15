@@ -5,11 +5,10 @@ import type { User } from "../../../domain/auth/user.js";
 import { login } from "./login.js";
 import type {
   PasswordHasher,
-  RefreshTokenRepository,
-  StoredRefreshToken,
   TokenService,
   UserRepository,
 } from "../ports.js";
+import { InMemoryRefreshTokenRepository } from "../../../test-support/in-memory-refresh-token-repository.js";
 
 const activeUser: User = {
   id: "user-1",
@@ -29,7 +28,12 @@ function usersWith(...users: User[]): UserRepository {
   };
 }
 
+let dummyCompareCalls = 0;
 const fakeHasher: PasswordHasher = {
+  needsRehash: (hash) => hash.startsWith("old:"),
+  dummyCompare: async () => {
+    dummyCompareCalls += 1;
+  },
   hash: async (plainText) => `hashed:${plainText}`,
   compare: async (plainText, hash) => hash === `hashed:${plainText}`,
 };
@@ -39,17 +43,8 @@ const fakeTokens: TokenService = {
   verifyAccessToken: () => undefined,
 };
 
-function fakeRefreshTokens(): RefreshTokenRepository {
-  const store = new Map<string, StoredRefreshToken>();
-  return {
-    save: async (token, entry) => {
-      store.set(token, entry);
-    },
-    find: async (token) => store.get(token),
-    revoke: async (token) => {
-      store.delete(token);
-    },
-  };
+function fakeRefreshTokens(): InMemoryRefreshTokenRepository {
+  return new InMemoryRefreshTokenRepository();
 }
 
 test("login issues an access token and a stored refresh token for valid credentials", async () => {
@@ -61,7 +56,19 @@ test("login issues an access token and a stored refresh token for valid credenti
 
   assert.equal(result.accessToken, "access:user-1:supervisor");
   assert.equal(result.user.email, "ana@qqs.app");
-  assert.ok(await refreshTokens.find(result.refreshToken));
+  const stored = refreshTokens.peek(result.refreshToken);
+  assert.equal(stored?.userId, "user-1");
+  assert.match(stored?.familyId ?? "", /^[0-9a-f-]{36}$/);
+  assert.equal(stored?.consumed, false);
+});
+
+test("each login starts a new refresh token family", async () => {
+  const refreshTokens = fakeRefreshTokens();
+  const deps = { users: usersWith(activeUser), hasher: fakeHasher, tokens: fakeTokens, refreshTokens };
+  const first = await login(deps, { email: "ana@qqs.app", password: "correct-password" });
+  const second = await login(deps, { email: "ana@qqs.app", password: "correct-password" });
+
+  assert.notEqual(refreshTokens.peek(first.refreshToken)?.familyId, refreshTokens.peek(second.refreshToken)?.familyId);
 });
 
 test("login rejects an unknown email", async () => {
@@ -96,4 +103,29 @@ test("login rejects an inactive user", async () => {
       ),
     /invalid credentials/,
   );
+});
+
+test("login runs a dummy hash comparison for unknown and inactive users only", async () => {
+  dummyCompareCalls = 0;
+  const deps = { users: usersWith({ ...activeUser, email: "off@qqs.app", active: false }, activeUser), hasher: fakeHasher, tokens: fakeTokens, refreshTokens: fakeRefreshTokens() };
+  await assert.rejects(() => login(deps, { email: "missing@qqs.app", password: "x" }), /invalid credentials/);
+  assert.equal(dummyCompareCalls, 1);
+  await assert.rejects(() => login(deps, { email: "off@qqs.app", password: "x" }), /invalid credentials/);
+  assert.equal(dummyCompareCalls, 2);
+  await login(deps, { email: "ana@qqs.app", password: "correct-password" });
+  assert.equal(dummyCompareCalls, 2);
+});
+
+test("login rewrites a stale password hash after a successful compare", async () => {
+  const saved: User[] = [];
+  const stale: User = { ...activeUser, passwordHash: "old:correct-password" };
+  const users = { ...usersWith(stale), save: async (user: User) => void saved.push(user) };
+  const hasher: PasswordHasher = { ...fakeHasher, compare: async () => true };
+  await login({ users, hasher, tokens: fakeTokens, refreshTokens: fakeRefreshTokens() }, { email: "ana@qqs.app", password: "correct-password" });
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0]?.passwordHash, "hashed:correct-password");
+
+  saved.length = 0;
+  await login({ users: { ...users, findByEmail: async () => activeUser }, hasher: fakeHasher, tokens: fakeTokens, refreshTokens: fakeRefreshTokens() }, { email: "ana@qqs.app", password: "correct-password" });
+  assert.equal(saved.length, 0);
 });

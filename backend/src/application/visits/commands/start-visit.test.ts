@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import type { Visit } from "../../../domain/visits/visit.js";
+import { InvalidArrivalDataError, type Visit } from "../../../domain/visits/visit.js";
 import { startVisit, type StartVisitInput } from "./start-visit.js";
 import type { VisitRepository } from "../ports.js";
 
@@ -31,6 +31,7 @@ const base: StartVisitInput = {
   operationId: "operation-1",
   arrivedAt: "2026-09-20T12:00:00.000Z",
   clientLocation,
+  now: new Date("2026-09-20T12:30:00.000Z"),
 };
 
 test("startVisit inside the radius records arrival, distance and no flag", async () => {
@@ -122,7 +123,100 @@ test("startVisit refuses to reopen a completed visit", async () => {
 });
 
 test("an arrival operation id already used by another visit is refused", async () => {
-  const { OperationIdReusedError } = await import("../../../domain/visits/visit.js");
+  const { OperationIdReusedError } = await import("../../../domain/common/errors.js");
   const repository = repositoryWith({ id: "visit-other", clientId: "client-1", employeeId: "employee-1", status: "in_progress", lastStartOperationId: base.operationId });
   await assert.rejects(startVisit(repository, base), OperationIdReusedError);
+});
+
+test("two concurrent requests with the same operation id both return the single applied visit", async () => {
+  const { InMemoryVisitRepository } = await import("../../../test-support/in-memory-visit-repository.js");
+  const repository = new InMemoryVisitRepository();
+  await repository.save({ id: "visit-1", clientId: "client-1", employeeId: "employee-1", status: "assigned" });
+  const input = { ...base, location: insideRadius };
+
+  const [first, second] = await Promise.all([startVisit(repository, input), startVisit(repository, input)]);
+
+  assert.deepEqual(second, first);
+  assert.equal(first.version, 2);
+  assert.deepEqual(await startVisit(repository, input), first);
+});
+
+test("startVisit re-reads and succeeds when another write lands between read and save", async () => {
+  const { RacingVisitRepository } = await import("../../../test-support/racing-visit-repository.js");
+  const repository = new RacingVisitRepository();
+  await repository.save({ id: "visit-1", clientId: "client-1", employeeId: "employee-1", status: "assigned", scheduledFor: "2026-09-20T11:00:00.000Z" });
+  repository.race(1, (visit) => ({ ...visit, scheduledFor: "2026-09-20T11:30:00.000Z" }));
+
+  const visit = await startVisit(repository, { ...base, location: insideRadius });
+
+  assert.equal(visit.status, "in_progress");
+  assert.equal(visit.scheduledFor, "2026-09-20T11:30:00.000Z");
+  assert.equal(repository.saveAttempts, 2);
+});
+
+test("startVisit gives up after three conflicting attempts", async () => {
+  const { RacingVisitRepository } = await import("../../../test-support/racing-visit-repository.js");
+  const { VisitChangedConcurrentlyError } = await import("../../../domain/visits/visit.js");
+  const repository = new RacingVisitRepository();
+  await repository.save({ id: "visit-1", clientId: "client-1", employeeId: "employee-1", status: "assigned" });
+  repository.race(Number.POSITIVE_INFINITY);
+
+  await assert.rejects(startVisit(repository, { ...base, location: insideRadius }), VisitChangedConcurrentlyError);
+  assert.equal(repository.saveAttempts, 3);
+});
+
+test("startVisit accepts an arrival queued offline for almost a week", async () => {
+  const visit = await startVisit(repositoryWith(), {
+    ...base,
+    location: insideRadius,
+    now: new Date(Date.parse(base.arrivedAt) + 7 * 24 * 60 * 60_000 - 60_000),
+  });
+  assert.equal(visit.status, "in_progress");
+});
+
+test("startVisit refuses an arrival older than seven days", async () => {
+  const eightDaysLater = new Date(Date.parse(base.arrivedAt) + 8 * 24 * 60 * 60_000);
+  await assert.rejects(startVisit(repositoryWith(), { ...base, location: insideRadius, now: eightDaysLater }), InvalidArrivalDataError);
+});
+
+test("startVisit accepts an arrival from a device clock two hours ahead and stores the server time", async () => {
+  const twoHoursEarlier = new Date(Date.parse(base.arrivedAt) - 2 * 60 * 60_000);
+  const visit = await startVisit(repositoryWith(), { ...base, location: insideRadius, now: twoHoursEarlier });
+  assert.equal(visit.status, "in_progress");
+  assert.equal(visit.arrivedAt, twoHoursEarlier.toISOString());
+});
+
+test("a retry of an applied arrival still returns the visit after the time window closed", async () => {
+  const repository = repositoryWith();
+  const first = await startVisit(repository, { ...base, location: insideRadius });
+
+  const retry = await startVisit(repository, {
+    ...base,
+    location: insideRadius,
+    now: new Date(Date.parse(base.arrivedAt) + 8 * 24 * 60 * 60_000),
+  });
+  assert.deepEqual(retry, first);
+});
+
+test("startVisit flags an imprecise fix inside the radius without demanding a justification", async () => {
+  const imprecise = { latitude: -3.1019, longitude: -60.025, accuracy: 5000 };
+  const tightRadius = { ...clientLocation, radiusMeters: 100 };
+
+  const visit = await startVisit(repositoryWith(), { ...base, clientLocation: tightRadius, location: imprecise });
+  assert.equal(visit.status, "in_progress");
+  assert.equal(visit.outsideRadius, true);
+  assert.equal(visit.arrivalDistanceMeters, 0);
+  assert.equal(visit.arrivalJustification, undefined);
+
+  const justified = await startVisit(repositoryWith(), {
+    ...base, clientLocation: tightRadius, location: imprecise, justification: "GPS impreciso no galpão",
+  });
+  assert.equal(justified.arrivalJustification, "GPS impreciso no galpão");
+});
+
+test("startVisit still demands a justification when an imprecise fix is also beyond the radius", async () => {
+  await assert.rejects(
+    startVisit(repositoryWith(), { ...base, location: { ...outsideRadius, accuracy: 5000 } }),
+    /justification required/,
+  );
 });

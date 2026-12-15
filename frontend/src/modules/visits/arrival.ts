@@ -1,4 +1,4 @@
-import { distanceMeters, type ArrivalLocation, type ClientLocation } from "@qqs/contracts";
+import { distanceMeters, isOutsideRadius, type ArrivalLocation, type ClientLocation } from "@qqs/contracts";
 
 import type { LocationProvider, LocationResult } from "../location/location-provider";
 
@@ -21,11 +21,22 @@ export async function evaluateArrival(
   if (!location) {
     return { location: undefined, locationStatus: result.status, distanceMeters: undefined, outsideRadius: true };
   }
-  const distance = distanceMeters(clientLocation, location);
   return {
     location,
     locationStatus: result.status,
-    distanceMeters: distance,
-    outsideRadius: distance > clientLocation.radiusMeters,
+    distanceMeters: distanceMeters(clientLocation, location),
+    outsideRadius: isOutsideRadius(clientLocation, location),
   };
+}
+
+export function describeArrivalIssue(
+  measure: { distanceMeters?: number; accuracyMeters?: number } | undefined,
+  radiusMeters: number | undefined,
+): string {
+  if (measure?.distanceMeters === undefined) return "Localização indisponível";
+  const radius = radiusMeters ?? 0;
+  if (measure.distanceMeters <= radius && measure.accuracyMeters !== undefined && measure.accuracyMeters > radius) {
+    return `Sinal de GPS impreciso: margem de ${Math.round(measure.accuracyMeters)} m para um raio de ${radius} m`;
+  }
+  return `Você está a ${measure.distanceMeters} m da empresa (raio de ${radiusMeters} m)`;
 }

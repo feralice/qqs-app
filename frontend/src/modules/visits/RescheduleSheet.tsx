@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
+import { LIMITS } from "@qqs/contracts";
 
 import { localDateString, localTimeString, toScheduledFor } from "../../shared/format/schedule";
 import { BottomSheet } from "../../shared/ui/components/BottomSheet";
@@ -74,7 +75,7 @@ export function RescheduleSheet({ visible, currentDate, onClose, onConfirm }: Re
             </Pressable>
           ))}
         </View>
-        <TextField label="Ou escreva o motivo" value={reason} onChangeText={setReason} placeholder="Ex.: cliente sem acesso hoje" />
+        <TextField label="Ou escreva o motivo" maxLength={LIMITS.shortText} value={reason} onChangeText={setReason} placeholder="Ex.: cliente sem acesso hoje" />
       </View>
 
       <View style={styles.block}>

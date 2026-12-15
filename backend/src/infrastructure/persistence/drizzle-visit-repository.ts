@@ -1,10 +1,10 @@
-import { asc, eq, inArray, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { OperationId, UserId, VisitId } from "@qqs/contracts";
 
 import type { Database } from "../db/database.js";
 import { clientSystems, clients, visitEmployees, visits } from "../db/schema.js";
 import type { VisitRepository } from "../../application/visits/ports.js";
-import { assignedEmployeeIds, type Visit } from "../../domain/visits/visit.js";
+import { assignedEmployeeIds, VisitChangedConcurrentlyError, type Visit } from "../../domain/visits/visit.js";
 
 const toIso = (value: Date | null) => value?.toISOString();
 const toDate = (value: string | undefined) => (value ? new Date(value) : null);
@@ -56,10 +56,16 @@ export class DrizzleVisitRepository implements VisitRepository {
     const { id: _id, ...fields } = row;
     const team = assignedEmployeeIds(visit).map((employeeId, position) => ({ visitId: visit.id, employeeId, position }));
     await this.db.transaction(async (tx) => {
-      await tx
-        .insert(visits)
-        .values(row)
-        .onConflictDoUpdate({ target: visits.id, set: { ...fields, updatedAt: new Date() } });
+      // A visit without version was never read from storage, so it may only create the row:
+      // saving one onto an existing id is a conflict, never an overwrite.
+      const written = visit.version === undefined
+        ? await tx.insert(visits).values({ ...row, version: 1 }).onConflictDoNothing({ target: visits.id }).returning({ id: visits.id })
+        : await tx
+            .update(visits)
+            .set({ ...fields, version: sql`${visits.version} + 1`, updatedAt: new Date() })
+            .where(and(eq(visits.id, visit.id), eq(visits.version, visit.version)))
+            .returning({ id: visits.id });
+      if (written.length === 0) throw new VisitChangedConcurrentlyError();
       await tx.delete(visitEmployees).where(eq(visitEmployees.visitId, visit.id));
       await tx.insert(visitEmployees).values(team);
     });
@@ -118,6 +124,7 @@ export class DrizzleVisitRepository implements VisitRepository {
       reschedules: visit.reschedules ?? undefined,
       finishedAt: toIso(visit.finishedAt),
       lastFinishOperationId: visit.lastFinishOperationId ?? undefined,
+      version: visit.version,
     }));
   }
 }

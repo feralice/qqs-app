@@ -2,6 +2,7 @@ export type KeyValueStorage = {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;
+  keys(): Promise<string[]>;
 };
 
 export function createMemoryKeyValueStorage(): KeyValueStorage {
@@ -16,6 +17,9 @@ export function createMemoryKeyValueStorage(): KeyValueStorage {
     async removeItem(key) {
       values.delete(key);
     },
+    async keys() {
+      return [...values.keys()];
+    },
   };
 }
 
@@ -23,6 +27,8 @@ type SyncStorage = {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  key(index: number): string | null;
+  readonly length: number;
 };
 
 export function createBrowserKeyValueStorage(storage: SyncStorage | undefined): KeyValueStorage {
@@ -36,6 +42,14 @@ export function createBrowserKeyValueStorage(storage: SyncStorage | undefined): 
     },
     async removeItem(key) {
       storage.removeItem(key);
+    },
+    async keys() {
+      const keys: string[] = [];
+      for (let index = 0; index < storage.length; index += 1) {
+        const key = storage.key(index);
+        if (key !== null) keys.push(key);
+      }
+      return keys;
     },
   };
 }

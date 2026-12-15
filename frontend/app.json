@@ -10,7 +10,19 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
-      }
+      },
+      "package": "com.quimiquality.qqs",
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
     "web": {
       "output": "single",
@@ -21,7 +33,9 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Permita que o QQS registre o local da chegada."
+          "locationAlwaysAndWhenInUsePermission": "Permita que o QQS registre o local da chegada.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
         }
       ],
       "expo-secure-store",
@@ -29,7 +43,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Permita o acesso às fotos para anexar imagens da visita.",
-          "cameraPermission": "Permita o uso da câmera para fotografar os equipamentos da visita."
+          "cameraPermission": "Permita o uso da câmera para fotografar os equipamentos da visita.",
+          "microphonePermission": false
         }
       ],
       "expo-sqlite"

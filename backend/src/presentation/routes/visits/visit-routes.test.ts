@@ -2,7 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { RequestOptions } from "node-mocks-http";
 
-import { authedCall, call, createTestApp, login, type TestRole } from "../../../test-support/http.js";
+import { authedCall, call, createTestApp as createAppWithClock, fixedClock, login, type TestRole } from "../../../test-support/http.js";
+
+const clock = fixedClock("2026-09-22T16:00:00.000Z");
+const createTestApp = () => createAppWithClock({ clock });
 
 async function request(options: RequestOptions, role: TestRole = "employee") {
   const app = await createTestApp();
@@ -87,8 +90,8 @@ test("POST /visits/:id/finish records departure, duration, description, attendan
       finishedAt: "2026-09-22T14:45:00.000Z",
       location: { latitude: -3.1002, longitude: -60.0002 },
       description: "Serviço de manutenção preventiva realizado com sucesso.",
-      attendants: [{ id: "emp-2", name: "Carlos Silva", email: "carlos@qqs.com", role: "employee" }],
-      photos: [{ id: "p-1", uri: "data:image/jpeg;base64,...", caption: "Torre 1 pronta", takenAt: "2026-09-22T14:00:00.000Z" }],
+      attendants: [{ id: "employee-002", name: "Carlos Silva", email: "carlos.silva@qqs.app", role: "employee" }],
+      photos: [{ id: "p-1", uri: "file:///data/user/0/app/cache/ImagePicker/p-1.jpg", caption: "Torre 1 pronta", takenAt: "2026-09-22T14:00:00.000Z" }],
     },
   });
 
@@ -285,10 +288,13 @@ test("POST /visits/:id/finish on a visit that never started returns 409", async 
 test("POST /visits replay with another technician's visit id reveals nothing", async () => {
   const app = await createTestApp();
   const carlos = await login(app, "employee", { email: "carlos.silva@qqs.app", password: "Tecnico123!" });
+  const boss = await login(app, "supervisor");
+  const visitId = "6f0c2f6e-3f55-4b1e-9d57-0b6a1f6d2a20";
+  await authedCall(app, boss, { method: "POST", url: "/visits", body: { id: visitId, clientId: "client-001", employeeId: "employee-001" } });
   const response = await authedCall(app, carlos, {
     method: "POST",
     url: "/visits",
-    body: { id: "visit-001", clientId: "client-001" },
+    body: { id: visitId, clientId: "client-001" },
   });
 
   assert.equal(response.statusCode, 404);
@@ -302,7 +308,7 @@ test("a supervisor schedules a team and each technician sees the visit", async (
     method: "POST",
     url: "/visits",
     headers: { authorization: `Bearer ${boss}` },
-    body: { id: "visit-team", clientId: "client-001", employeeIds: ["employee-001", "employee-002"], scheduledFor: "2026-10-05T13:00:00.000Z" },
+    body: { id: "6f0c2f6e-3f55-4b1e-9d57-0b6a1f6d2a11", clientId: "client-001", employeeIds: ["employee-001", "employee-002"], scheduledFor: "2026-10-05T13:00:00.000Z" },
   });
 
   assert.equal(created.statusCode, 201);
@@ -311,7 +317,7 @@ test("a supervisor schedules a team and each technician sees the visit", async (
 
   const tech = await login(app, "employee");
   const list = await call(app, { method: "GET", url: "/visits", headers: { authorization: `Bearer ${tech}` } });
-  assert.ok(list._getJSONData().items.some((item: { id: string }) => item.id === "visit-team"));
+  assert.ok(list._getJSONData().items.some((item: { id: string }) => item.id === "6f0c2f6e-3f55-4b1e-9d57-0b6a1f6d2a11"));
 });
 
 test("POST /visits/:id/reschedule lets the technician move a visit with a reason", async () => {
@@ -342,8 +348,127 @@ test("POST /visits/:id/reschedule rejects an empty reason and a started visit", 
 test("POST /visits/:id/reschedule hides other technicians' visits", async () => {
   const app = await createTestApp();
   const boss = await login(app, "supervisor");
-  await call(app, { method: "POST", url: "/visits", headers: { authorization: `Bearer ${boss}` }, body: { id: "visit-other", clientId: "client-001", employeeId: "employee-002", scheduledFor: "2026-10-05T13:00:00.000Z" } });
+  await call(app, { method: "POST", url: "/visits", headers: { authorization: `Bearer ${boss}` }, body: { id: "6f0c2f6e-3f55-4b1e-9d57-0b6a1f6d2a12", clientId: "client-001", employeeId: "employee-002", scheduledFor: "2026-10-05T13:00:00.000Z" } });
   const tech = await login(app, "employee");
-  const response = await call(app, { method: "POST", url: "/visits/visit-other/reschedule", headers: { authorization: `Bearer ${tech}` }, body: { operationId: "op-r-4", scheduledFor: "2026-11-02T13:00:00.000Z", reason: "Teste" } });
+  const response = await call(app, { method: "POST", url: "/visits/6f0c2f6e-3f55-4b1e-9d57-0b6a1f6d2a12/reschedule", headers: { authorization: `Bearer ${tech}` }, body: { operationId: "op-r-4", scheduledFor: "2026-11-02T13:00:00.000Z", reason: "Teste" } });
   assert.equal(response.statusCode, 404);
+});
+
+test("POST /visits/:id/finish rejects oversized description and too many photos", async () => {
+  const app = await createTestApp();
+  const token = await login(app, "employee");
+  const finish = (body: object) =>
+    call(app, { method: "POST", url: "/visits/visit-001/finish", headers: { authorization: `Bearer ${token}` }, body });
+  const photo = (index: number) => ({ id: `p-${index}`, uri: "data:image/jpeg;base64,AAAA", takenAt: "2026-09-22T14:00:00.000Z" });
+
+  assert.equal((await finish({ operationId: "op-long", description: "d".repeat(5001) })).statusCode, 400);
+  const photos = Array.from({ length: 51 }, (_, index) => photo(index));
+  assert.equal((await finish({ operationId: "op-photos", photos })).statusCode, 400);
+});
+
+async function startedVisitApp() {
+  const app = await createTestApp();
+  const token = await login(app, "employee");
+  const headers = { authorization: `Bearer ${token}` };
+  await call(app, {
+    method: "POST", url: "/visits/visit-001/start", headers,
+    body: { operationId: "op-start-plaus", arrivedAt: "2026-09-22T13:00:00.000Z", location: { latitude: -3.102, longitude: -60.0251 } },
+  });
+  const finish = (body: object) => call(app, { method: "POST", url: "/visits/visit-001/finish", headers, body });
+  return { app, headers, finish };
+}
+
+test("POST /visits/:id/start rejects an arrival older than seven days by the server clock", async () => {
+  const response = await request({
+    method: "POST",
+    url: "/visits/visit-001/start",
+    body: { operationId: "op-stale", arrivedAt: "2026-09-14T15:59:00.000Z", location: { latitude: -3.102, longitude: -60.0251 } },
+  });
+  assert.equal(response.statusCode, 400);
+});
+
+test("POST /visits/:id/finish stores attendants from the user records", async () => {
+  const { finish } = await startedVisitApp();
+  const response = await finish({
+    operationId: "op-finish-attendants",
+    finishedAt: "2026-09-22T14:00:00.000Z",
+    attendants: [{ id: "employee-002", name: "Chefe", email: "fake@evil.com", role: "supervisor" }],
+  });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response._getJSONData().attendants, [
+    { id: "employee-002", name: "Carlos Silva", email: "carlos.silva@qqs.app", role: "employee" },
+  ]);
+});
+
+test("POST /visits/:id/finish drops an unknown attendant instead of rejecting the check-out", async () => {
+  const { finish } = await startedVisitApp();
+  const response = await finish({
+    operationId: "op-finish-ghost",
+    finishedAt: "2026-09-22T14:00:00.000Z",
+    attendants: [
+      { id: "ghost", name: "Ghost", email: "ghost@qqs.app", role: "employee" },
+      { id: "employee-003", name: "Outra", email: "x@x.com", role: "supervisor" },
+    ],
+  });
+  assert.equal(response.statusCode, 200);
+  assert.deepEqual(response._getJSONData().attendants, [
+    { id: "employee-003", name: "Mariana Souza", email: "mariana.souza@qqs.app", role: "employee" },
+  ]);
+});
+
+test("POST /visits/:id/finish refuses photo URIs outside the allowed schemes", async () => {
+  const { finish } = await startedVisitApp();
+  const photo = (uri: string) => ({ id: "p-x", uri, takenAt: "2026-09-22T14:00:00.000Z" });
+  for (const uri of ["javascript:alert(1)", "http://example.com/a.jpg", "data:text/html;base64,PHNjcmlwdD4=", `data:image/jpeg;base64,${"A".repeat(400_000)}`]) {
+    const response = await finish({ operationId: "op-photo-bad", finishedAt: "2026-09-22T14:00:00.000Z", photos: [photo(uri)] });
+    assert.equal(response.statusCode, 400, uri.slice(0, 40));
+  }
+  const accepted = await finish({
+    operationId: "op-photo-ok",
+    finishedAt: "2026-09-22T14:00:00.000Z",
+    photos: ["file:///a.jpg", "content://media/1", "ph://asset", "https://cdn.qqs.app/a.jpg", "data:image/jpeg;base64,AAAA", "blob:http://localhost:8081/0f1e2d3c"].map(photo),
+  });
+  assert.equal(accepted.statusCode, 200);
+});
+
+test("GET /employees hides supervisors from technicians but not from supervisors", async () => {
+  const forTechnician = await request({ method: "GET", url: "/employees" });
+  const technicianEmails = forTechnician._getJSONData().items.map((item: { email: string }) => item.email);
+  assert.ok(!technicianEmails.includes("admin1@qqs.app"));
+  assert.ok(technicianEmails.includes("tecnico@qqs.app"));
+
+  const forSupervisor = await request({ method: "GET", url: "/employees" }, "supervisor");
+  assert.ok(forSupervisor._getJSONData().items.some((item: { email: string }) => item.email === "admin1@qqs.app"));
+});
+
+test("POST /visits rejects a supervisor in the requested team", async () => {
+  const response = await request(
+    { method: "POST", url: "/visits", body: { clientId: "client-001", employeeIds: ["admin-2"] } },
+    "supervisor",
+  );
+  assert.equal(response.statusCode, 400);
+});
+
+test("POST /visits/:id/start accepts an imprecise fix inside the radius without justification and flags it", async () => {
+  const response = await request({
+    method: "POST",
+    url: "/visits/visit-001/start",
+    body: { operationId: "op-imprecise", arrivedAt: "2026-09-22T13:00:00.000Z", location: { latitude: -3.102, longitude: -60.0251, accuracy: 5000 } },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response._getJSONData().arrival.outsideRadius, true);
+});
+
+test("POST /visits/:id/start beyond the radius without justification is still 422", async () => {
+  const response = await request({
+    method: "POST",
+    url: "/visits/visit-001/start",
+    body: { operationId: "op-far", arrivedAt: "2026-09-22T13:00:00.000Z", location: { latitude: -3.119, longitude: -60.021, accuracy: 5000 } },
+  });
+  assert.equal(response.statusCode, 422);
+});
+
+test("POST /visits rejects a visit id that is not a UUID", async () => {
+  const response = await request({ method: "POST", url: "/visits", body: { id: "visit-001", clientId: "client-001" } });
+  assert.equal(response.statusCode, 400);
 });

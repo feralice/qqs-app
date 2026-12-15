@@ -1,4 +1,12 @@
+import { LIMITS } from "@qqs/contracts";
+
 import type { LocationProvider, LocationResult } from "./location-provider";
+
+export function sanitizeAccuracy(accuracy: number | null | undefined): number | undefined {
+  return typeof accuracy === "number" && Number.isFinite(accuracy) && accuracy >= 0 && accuracy <= LIMITS.accuracyMeters
+    ? accuracy
+    : undefined;
+}
 
 export class ExpoLocationProvider implements LocationProvider {
   async getArrivalLocation(): Promise<LocationResult> {
@@ -17,7 +25,7 @@ export class ExpoLocationProvider implements LocationProvider {
         location: {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
-          accuracy: position.coords.accuracy ?? undefined,
+          accuracy: sanitizeAccuracy(position.coords.accuracy),
         },
       };
     } catch {

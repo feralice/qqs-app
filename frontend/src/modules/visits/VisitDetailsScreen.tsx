@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import type { EmployeeSummary, VisitDetails, VisitPhoto } from "@qqs/contracts";
+import { LIMITS, type EmployeeSummary, type VisitDetails, type VisitPhoto } from "@qqs/contracts";
 
 import type { LocationProvider } from "../location/location-provider";
 import { startVisit } from "./start-visit";
@@ -133,6 +133,9 @@ export function VisitDetailsScreen({
   }
 
   async function handleFinish() {
+    // A second tap would queue a second check-out with a fresh operation id.
+    if (busy.current) return;
+    busy.current = true;
     setLoading(true);
     const attendantsToSave = employees.filter((emp) => selectedStaffIds.includes(emp.id));
     const result = await finishVisit({
@@ -155,6 +158,7 @@ export function VisitDetailsScreen({
         : "Atendimento finalizado localmente no aparelho (sincronização pendente).",
     );
     setLoading(false);
+    busy.current = false;
   }
 
   async function handleReschedule({ scheduledFor, reason }: { scheduledFor: string; reason: string }) {
@@ -167,12 +171,12 @@ export function VisitDetailsScreen({
 
   function handleToggleStaff(id: string) {
     setSelectedStaffIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+      prev.includes(id) ? prev.filter((item) => item !== id) : prev.length >= LIMITS.listItems ? prev : [...prev, id],
     );
   }
 
   function handleAddPhoto(photo: VisitPhoto) {
-    setPhotos((prev) => [...prev, photo]);
+    setPhotos((prev) => (prev.length >= LIMITS.listItems ? prev : [...prev, photo]));
   }
 
   function handleRemovePhoto(photoId: string) {
@@ -250,6 +254,7 @@ export function VisitDetailsScreen({
       {pendingArrival && (
         <ArrivalJustification
           distanceMeters={pendingArrival.distanceMeters}
+          accuracyMeters={pendingArrival.location?.accuracy}
           radiusMeters={current.clientLocation?.radiusMeters}
           loading={loading}
           onConfirm={(justification) => confirmArrival(pendingArrival, justification)}

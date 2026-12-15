@@ -64,6 +64,9 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.borderStrong,
   },
+  actionButtonDisabled: {
+    opacity: 0.5,
+  },
   actionText: {
     fontSize: theme.font.sm,
     fontWeight: "600",

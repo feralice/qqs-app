@@ -1,8 +1,7 @@
-import type { LoginRequest, LoginResponse, RefreshResponse, RegisterRequest, RegisterResponse } from "@qqs/contracts";
+import type { LoginRequest, LoginResponse, RefreshResponse } from "@qqs/contracts";
 
 export type AuthApi = {
   login(request: LoginRequest): Promise<LoginResponse>;
-  register(request: RegisterRequest): Promise<RegisterResponse>;
   refresh(refreshToken: string): Promise<RefreshResponse>;
   logout(refreshToken: string): Promise<void>;
 };
@@ -38,9 +37,6 @@ export function createAuthApi(
   return {
     login(body) {
       return request<LoginResponse>("/auth/login", body);
-    },
-    register(body) {
-      return request<RegisterResponse>("/auth/register", body);
     },
     refresh(refreshToken) {
       return request<RefreshResponse>("/auth/refresh", { refreshToken });
