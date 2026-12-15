@@ -10,3 +10,7 @@ coverage/
 
 # Material de marca do cliente (arquivos grandes, só locais)
 docs/marca/
+
+# Material do cliente (documentos e transcrições), só local
+Check List_*.pdf
+transcricoes/
