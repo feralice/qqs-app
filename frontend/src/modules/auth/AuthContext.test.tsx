@@ -46,7 +46,7 @@ test("a refreshed token pair reaches React state and secure storage", async () =
     assert.equal(response.status, 200);
   });
 
-  assert.equal(auth.current().accessToken, "access-2");
+  assert.equal(auth.current().session.getSession()?.accessToken, "access-2");
   assert.equal((await tokenStorage.load())?.refreshToken, "refresh-2");
   await act(async () => auth.current().logout());
 });
@@ -64,7 +64,7 @@ test("a rejected refresh logs out but keeps the pending sync queue", async () =>
   });
 
   assert.equal(auth.current().user, undefined);
-  assert.equal(auth.current().accessToken, undefined);
+  assert.equal(auth.current().session.getSession(), undefined);
   assert.equal(await tokenStorage.load(), undefined);
   assert.deepEqual(await storage.keys(), ["user-1:sync-queue"]);
 });
@@ -81,4 +81,31 @@ test("an offline refresh keeps the user signed in", async () => {
   assert.equal(auth.current().user?.id, "user-1");
   assert.equal((await tokenStorage.load())?.accessToken, "access-1");
   await act(async () => auth.current().logout());
+});
+
+test("logout during a refresh revokes the rotated token and leaves storage cleared", async () => {
+  let finishRefresh!: () => void;
+  const revoked: string[] = [];
+  const api: AuthApi = {
+    login: async () => login,
+    refresh: () =>
+      new Promise((resolve) => {
+        finishRefresh = () => resolve({ accessToken: "access-2", refreshToken: "refresh-2" });
+      }),
+    logout: async (refreshToken) => {
+      revoked.push(refreshToken);
+    },
+  };
+  const auth = await renderProvider(api);
+
+  await act(async () => {
+    const refreshing = auth.current().session.refresh().catch(() => undefined);
+    const loggingOut = auth.current().logout();
+    finishRefresh();
+    await Promise.all([refreshing, loggingOut]);
+  });
+
+  assert.deepEqual(revoked, ["refresh-2"]);
+  assert.equal(auth.current().user, undefined);
+  assert.equal(await tokenStorage.load(), undefined);
 });

@@ -33,6 +33,7 @@ export const refreshTokens = pgTable(
     familyId: text("family_id").notNull(),
     expiresAt: timestampColumn("expires_at").notNull(),
     consumedAt: timestampColumn("consumed_at"),
+    replacedByHash: text("replaced_by_hash"),
   },
   (table) => [index("refresh_tokens_family_id_idx").on(table.familyId)],
 );

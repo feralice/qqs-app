@@ -71,6 +71,13 @@
       "when": 1797380335648,
       "tag": "0009_visit_late_sync",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797381256159,
+      "tag": "0010_refresh_token_successor",
+      "breakpoints": true
     }
   ]
 }

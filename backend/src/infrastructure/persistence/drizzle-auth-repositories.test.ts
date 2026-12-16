@@ -64,14 +64,15 @@ test("refresh token repository stores only a hash of the token", async () => {
   assert.match(dump, /[0-9a-f]{64}/);
 });
 
-const next = { expiresAt: "2026-11-10T12:00:00.000Z" };
+const next = { expiresAt: "2026-11-10T12:00:00.000Z", reuseGraceMs: 60_000 };
+const later = (seconds: number) => new Date(now.getTime() + seconds * 1000);
 
 test("refresh token repository rotates a token once and reports reuse afterwards", async () => {
   const { tokens } = await refreshTokenRepository();
   await tokens.save("token-1", entry);
 
   assert.deepEqual(await tokens.rotate("token-1", "token-2", next, now), { status: "ok", entry });
-  assert.deepEqual(await tokens.rotate("token-1", "token-3", next, now), { status: "reused", familyId: "family-1" });
+  assert.deepEqual(await tokens.rotate("token-1", "token-3", next, later(61)), { status: "reused", familyId: "family-1" });
   assert.deepEqual(await tokens.rotate("does-not-exist", "token-4", next, now), { status: "unknown" });
   assert.deepEqual(await tokens.rotate("token-3", "token-5", next, now), { status: "unknown" });
   assert.deepEqual(await tokens.rotate("token-2", "token-6", next, now), {
@@ -91,7 +92,7 @@ test("refresh token repository does not issue a new token when the old one is ex
 });
 
 // PGlite serializes queries on a single connection, so this checks the conditional UPDATE logic, not row lock contention.
-test("refresh token repository lets only one of two parallel rotations succeed", async () => {
+test("refresh token repository leaves a single live token after two parallel rotations", async () => {
   const { tokens } = await refreshTokenRepository();
   await tokens.save("token-1", entry);
 
@@ -100,8 +101,77 @@ test("refresh token repository lets only one of two parallel rotations succeed",
     tokens.rotate("token-1", "token-b", next, now),
   ]);
 
+  // The slower request lands inside the grace window and rotates from the token the faster one issued.
+  assert.deepEqual(results.map((result) => result.status), ["ok", "ok"]);
+  assert.equal((await tokens.rotate("token-a", "token-c", next, later(120))).status, "reused");
+});
+
+test("refresh token repository accepts a lost-response retry within the grace window", async () => {
+  const { tokens } = await refreshTokenRepository();
+  await tokens.save("token-1", entry);
+  await tokens.rotate("token-1", "lost", next, now);
+
+  const retry = await tokens.rotate("token-1", "token-2", next, later(60));
+
+  assert.deepEqual(retry, { status: "ok", entry: { ...entry, expiresAt: next.expiresAt } });
+  assert.equal((await tokens.rotate("token-2", "token-3", next, later(70))).status, "ok");
+  assert.equal((await tokens.rotate("token-3", "token-4", next, later(200))).status, "ok");
+});
+
+test("refresh token repository reports reuse after the grace window", async () => {
+  const { tokens } = await refreshTokenRepository();
+  await tokens.save("token-1", entry);
+  await tokens.rotate("token-1", "lost", next, now);
+
+  assert.deepEqual(await tokens.rotate("token-1", "token-2", next, later(61)), { status: "reused", familyId: "family-1" });
+  assert.equal((await tokens.rotate("lost", "token-3", next, later(62))).status, "ok");
+  assert.deepEqual(await tokens.rotate("token-2", "token-4", next, later(63)), { status: "unknown" });
+});
+
+test("refresh token repository reports reuse when the successor was already used", async () => {
+  const { tokens } = await refreshTokenRepository();
+  await tokens.save("token-1", entry);
+  await tokens.rotate("token-1", "token-2", next, now);
+  await tokens.rotate("token-2", "token-3", next, later(5));
+
+  assert.deepEqual(await tokens.rotate("token-1", "token-4", next, later(10)), { status: "reused", familyId: "family-1" });
+  assert.deepEqual(await tokens.rotate("token-4", "token-5", next, later(11)), { status: "unknown" });
+});
+
+test("refresh token repository does not grant a retry when the consumed token had expired", async () => {
+  const { tokens } = await refreshTokenRepository();
+  await tokens.save("token-1", entry);
+  const expiredAt = new Date("2026-12-01T00:00:00.000Z");
+  await tokens.rotate("token-1", "never-issued", next, expiredAt);
+
+  const retry = await tokens.rotate("token-1", "token-2", next, new Date(expiredAt.getTime() + 1000));
+
+  assert.deepEqual(retry, { status: "reused", familyId: "family-1" });
+});
+
+// PGlite serializes queries on a single connection, so this checks the locking logic sequentially, not real contention.
+test("refresh token repository lets only one of two parallel grace retries succeed", async () => {
+  const { tokens } = await refreshTokenRepository();
+  await tokens.save("token-1", entry);
+  await tokens.rotate("token-1", "lost", next, now);
+
+  const results = await Promise.all([
+    tokens.rotate("token-1", "retry-a", next, later(10)),
+    tokens.rotate("token-1", "retry-b", next, later(10)),
+  ]);
+
   assert.equal(results.filter((result) => result.status === "ok").length, 1);
-  assert.equal(results.filter((result) => result.status === "reused").length, 1);
+  assert.deepEqual(results.filter((result) => result.status !== "ok"), [{ status: "reused", familyId: "family-1" }]);
+});
+
+test("refresh token repository stores only hashes of the successor link", async () => {
+  const { db, tokens } = await refreshTokenRepository();
+  await tokens.save("token-1", entry);
+  await tokens.rotate("token-1", "plain-successor", next, now);
+
+  const dump = JSON.stringify(await db.execute(sql`SELECT * FROM refresh_tokens`));
+  assert.equal(dump.includes("plain-successor"), false);
+  assert.equal(dump.includes("token-1"), false);
 });
 
 test("refresh token repository revoking the family after a reuse also removes the token issued by the winner", async () => {
@@ -109,7 +179,7 @@ test("refresh token repository revoking the family after a reuse also removes th
   await tokens.save("token-1", entry);
 
   assert.equal((await tokens.rotate("token-1", "winner", next, now)).status, "ok");
-  const loser = await tokens.rotate("token-1", "loser", next, now);
+  const loser = await tokens.rotate("token-1", "loser", next, later(61));
   assert.deepEqual(loser, { status: "reused", familyId: "family-1" });
   await tokens.revokeFamily("family-1");
 

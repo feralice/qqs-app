@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { InvalidRefreshTokenError, type User } from "../../../domain/auth/user.js";
-import { refresh } from "./refresh.js";
+import { REFRESH_TOKEN_REUSE_GRACE_MS, refresh } from "./refresh.js";
 import { logout } from "./logout.js";
 import type { StoredRefreshToken, TokenService, UserRepository } from "../ports.js";
 import { InMemoryRefreshTokenRepository } from "../../../test-support/in-memory-refresh-token-repository.js";
@@ -98,14 +98,20 @@ test("refresh rejects a token revoked by logout", async () => {
   );
 });
 
+const rotatedAt = new Date("2026-10-01T12:00:00.000Z");
+const secondsAfterRotation = (seconds: number) => new Date(rotatedAt.getTime() + seconds * 1000);
+
 test("reusing a consumed refresh token is rejected and revokes the whole family", async () => {
   const refreshTokens = await fakeRefreshTokens({
     "token-1": { userId: "user-1", familyId: "family-1", expiresAt: "2099-01-01T00:00:00.000Z" },
   });
   const deps = { users: usersWith(activeUser), tokens: fakeTokens, refreshTokens };
-  const rotated = await refresh(deps, { refreshToken: "token-1" });
+  const rotated = await refresh({ ...deps, now: rotatedAt }, { refreshToken: "token-1" });
 
-  await assert.rejects(() => refresh(deps, { refreshToken: "token-1" }), InvalidRefreshTokenError);
+  await assert.rejects(
+    () => refresh({ ...deps, now: secondsAfterRotation(REFRESH_TOKEN_REUSE_GRACE_MS / 1000 + 1) }, { refreshToken: "token-1" }),
+    InvalidRefreshTokenError,
+  );
 
   await assert.rejects(() => refresh(deps, { refreshToken: rotated.refreshToken }), InvalidRefreshTokenError);
   assert.equal(refreshTokens.peek(rotated.refreshToken), undefined);
@@ -165,5 +171,79 @@ test("a deactivated user loses every token of the family on refresh", async () =
       ),
     InvalidRefreshTokenError,
   );
+  assert.equal(refreshTokens.familySize("family-1"), 0);
+});
+
+test("the reuse grace window is 60 seconds", () => {
+  assert.equal(REFRESH_TOKEN_REUSE_GRACE_MS, 60_000);
+});
+
+test("a lost-response retry within the grace window issues a new pair and keeps the family valid", async () => {
+  const refreshTokens = await fakeRefreshTokens({
+    "token-1": { userId: "user-1", familyId: "family-1", expiresAt: "2099-01-01T00:00:00.000Z" },
+  });
+  const deps = { users: usersWith(activeUser), tokens: fakeTokens, refreshTokens };
+  const lost = await refresh({ ...deps, now: rotatedAt }, { refreshToken: "token-1" });
+
+  const retried = await refresh({ ...deps, now: secondsAfterRotation(60) }, { refreshToken: "token-1" });
+
+  assert.equal(retried.accessToken, "access:user-1:supervisor");
+  assert.notEqual(retried.refreshToken, lost.refreshToken);
+  assert.equal(refreshTokens.peek(lost.refreshToken)?.consumed, true);
+  assert.equal(refreshTokens.peek(retried.refreshToken)?.familyId, "family-1");
+  const next = await refresh({ ...deps, now: secondsAfterRotation(90) }, { refreshToken: retried.refreshToken });
+  assert.equal(refreshTokens.peek(next.refreshToken)?.consumed, false);
+});
+
+test("a retry of a consumed token after the grace window revokes the family", async () => {
+  const refreshTokens = await fakeRefreshTokens({
+    "token-1": { userId: "user-1", familyId: "family-1", expiresAt: "2099-01-01T00:00:00.000Z" },
+  });
+  const deps = { users: usersWith(activeUser), tokens: fakeTokens, refreshTokens };
+  const lost = await refresh({ ...deps, now: rotatedAt }, { refreshToken: "token-1" });
+
+  await assert.rejects(
+    () => refresh({ ...deps, now: secondsAfterRotation(61) }, { refreshToken: "token-1" }),
+    InvalidRefreshTokenError,
+  );
+
+  assert.equal(refreshTokens.familySize("family-1"), 0);
+  await assert.rejects(
+    () => refresh({ ...deps, now: secondsAfterRotation(62) }, { refreshToken: lost.refreshToken }),
+    InvalidRefreshTokenError,
+  );
+});
+
+test("a retry within the grace window after the successor was used revokes the family", async () => {
+  const refreshTokens = await fakeRefreshTokens({
+    "token-1": { userId: "user-1", familyId: "family-1", expiresAt: "2099-01-01T00:00:00.000Z" },
+  });
+  const deps = { users: usersWith(activeUser), tokens: fakeTokens, refreshTokens };
+  const first = await refresh({ ...deps, now: rotatedAt }, { refreshToken: "token-1" });
+  const second = await refresh({ ...deps, now: secondsAfterRotation(5) }, { refreshToken: first.refreshToken });
+
+  await assert.rejects(
+    () => refresh({ ...deps, now: secondsAfterRotation(10) }, { refreshToken: "token-1" }),
+    InvalidRefreshTokenError,
+  );
+
+  assert.equal(refreshTokens.familySize("family-1"), 0);
+  assert.equal(refreshTokens.peek(second.refreshToken), undefined);
+});
+
+test("only one of two grace retries of the same lost response succeeds", async () => {
+  const refreshTokens = await fakeRefreshTokens({
+    "token-1": { userId: "user-1", familyId: "family-1", expiresAt: "2099-01-01T00:00:00.000Z" },
+  });
+  const deps = { users: usersWith(activeUser), tokens: fakeTokens, refreshTokens };
+  await refresh({ ...deps, now: rotatedAt }, { refreshToken: "token-1" });
+  const retryDeps = { ...deps, now: secondsAfterRotation(10) };
+
+  const results = await Promise.allSettled([
+    refresh(retryDeps, { refreshToken: "token-1" }),
+    refresh(retryDeps, { refreshToken: "token-1" }),
+  ]);
+
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
   assert.equal(refreshTokens.familySize("family-1"), 0);
 });

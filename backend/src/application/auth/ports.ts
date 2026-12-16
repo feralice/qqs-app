@@ -40,14 +40,15 @@ export type RefreshTokenConsumption =
   | { status: "reused"; familyId: string }
   | { status: "unknown" };
 
+export type RefreshTokenRotation = {
+  expiresAt: string;
+  // A consumed token presented again within this window, while its successor is still unused, rotates from the successor.
+  reuseGraceMs: number;
+};
+
 export type RefreshTokenRepository = {
   save(token: string, entry: StoredRefreshToken): Promise<void>;
-  rotate(
-    oldToken: string,
-    newToken: string,
-    entry: { expiresAt: string },
-    now: Date,
-  ): Promise<RefreshTokenConsumption>;
+  rotate(oldToken: string, newToken: string, rotation: RefreshTokenRotation, now: Date): Promise<RefreshTokenConsumption>;
   revokeFamily(familyId: string): Promise<void>;
   revoke(token: string): Promise<void>;
 };

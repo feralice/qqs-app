@@ -12,6 +12,8 @@ export type SessionManager = AccessTokenSource & {
   getSession(): StoredSession | undefined;
   setSession(session: StoredSession | undefined): void;
   subscribe(listener: (session: StoredSession | undefined) => void): () => void;
+  // Resolves once any in-flight refresh has finished and persisted its outcome, whether it succeeded or not.
+  settle(): Promise<void>;
 };
 
 export class SessionExpiredError extends Error {
@@ -99,6 +101,9 @@ export function createSessionManager(deps: {
       };
     },
     refresh,
+    async settle() {
+      await inFlight?.catch(() => undefined);
+    },
     async getAccessToken() {
       if (inFlight) return inFlight.catch(() => session?.accessToken);
       const current = session;

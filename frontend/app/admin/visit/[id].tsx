@@ -44,7 +44,7 @@ export default function AdminVisit() {
         {visit && (
           <Card>
             <LateSyncBadge lateSync={visit.lateSync} />
-            {visit.clientAddress &&<Text style={styles.muted}>{visit.clientAddress}</Text>}
+            {visit.clientAddress && <Text style={styles.muted}>{visit.clientAddress}</Text>}
             {visit.scheduledFor && <Text style={styles.muted}>{new Date(visit.scheduledFor).toLocaleString("pt-BR")}</Text>}
             {visit.description && <Text style={styles.muted}>{visit.description}</Text>}
             {visit.reschedules?.map((entry) => (

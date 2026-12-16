@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { AuthUser, RefreshResponse } from "@qqs/contracts";
 
 import { createSessionManager } from "./session-manager";
-import { fakeJwt } from "./test-tokens";
+import { fakeJwt } from "./token-fixtures";
 import { ApiError } from "../../shared/http/api-error";
 import { authorizedFetch } from "./authorized-fetch";
 

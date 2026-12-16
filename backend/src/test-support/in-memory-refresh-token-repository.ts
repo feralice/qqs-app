@@ -1,10 +1,11 @@
 import type {
   RefreshTokenConsumption,
   RefreshTokenRepository,
+  RefreshTokenRotation,
   StoredRefreshToken,
 } from "../application/auth/ports.js";
 
-type Row = StoredRefreshToken & { consumedAt?: Date };
+type Row = StoredRefreshToken & { consumedAt?: Date; replacedBy?: string };
 
 export class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
   private readonly rows = new Map<string, Row>();
@@ -16,17 +17,34 @@ export class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
   async rotate(
     oldToken: string,
     newToken: string,
-    entry: { expiresAt: string },
+    rotation: RefreshTokenRotation,
     now: Date,
   ): Promise<RefreshTokenConsumption> {
     const row = this.rows.get(oldToken);
     if (!row) return { status: "unknown" };
-    if (row.consumedAt) return { status: "reused", familyId: row.familyId };
+    if (!row.consumedAt) return { status: "ok", entry: this.consume(oldToken, row, newToken, rotation, now) };
+
+    const reused = { status: "reused", familyId: row.familyId } as const;
+    if (now.getTime() - row.consumedAt.getTime() > rotation.reuseGraceMs || !row.replacedBy) return reused;
+    const successor = this.rows.get(row.replacedBy);
+    if (!successor || successor.consumedAt) return reused;
+    return { status: "ok", entry: this.consume(row.replacedBy, successor, newToken, rotation, now) };
+  }
+
+  private consume(
+    token: string,
+    row: Row,
+    newToken: string,
+    rotation: RefreshTokenRotation,
+    now: Date,
+  ): StoredRefreshToken {
     row.consumedAt = now;
     if (new Date(row.expiresAt).getTime() > now.getTime()) {
-      this.rows.set(newToken, { userId: row.userId, familyId: row.familyId, expiresAt: entry.expiresAt });
+      this.rows.set(newToken, { userId: row.userId, familyId: row.familyId, expiresAt: rotation.expiresAt });
+      row.replacedBy = newToken;
     }
-    return { status: "ok", entry: { userId: row.userId, familyId: row.familyId, expiresAt: row.expiresAt } };
+    this.rows.set(token, row);
+    return { userId: row.userId, familyId: row.familyId, expiresAt: row.expiresAt };
   }
 
   async revokeFamily(familyId: string): Promise<void> {

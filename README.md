@@ -108,6 +108,7 @@ Antes do primeiro deploy, confira também:
 - Check-in e check-out sincronizados com qualquer atraso são aceitos com o horário do aparelho (só horário futuro é ajustado para o do servidor). Quando o servidor recebe um deles mais de 24 horas depois desse horário, a visita aparece como "Sincronizada com atraso" no app do supervisor e no CSV do histórico. A migração `0009_visit_late_sync` cria as colunas com o horário de recebimento; visitas anteriores a ela nunca aparecem como atrasadas.
 - Operações ainda não sincronizadas continuam guardadas no armazenamento local do aparelho depois do logout e só são enviadas quando o mesmo usuário entrar outra vez.
 - Troque o endereço de exemplo `https://api.exemplo.com.br` em `frontend/eas.json` pela URL real da API antes de gerar builds de produção.
+- O bloco `overrides` do `package.json` força o `minimatch` corrigido dentro do `@expo/fingerprint`, que trazia uma versão vulnerável; essa versão exige Node 20 ou 22 em diante, o que o CI usa e o `frontend/eas.json` fixa nos perfis de build (Node 22).
 
 Os PDFs de checklist e as transcrições do cliente saíram do controle de versão, mas continuam no histórico antigo do git.
 

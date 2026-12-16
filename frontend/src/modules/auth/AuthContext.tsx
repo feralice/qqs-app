@@ -10,7 +10,6 @@ import { tokenStorage, type StoredSession } from "./token-storage";
 
 type AuthState = {
   user?: AuthUser;
-  accessToken?: string;
   session: SessionManager;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
@@ -67,6 +66,8 @@ export function AuthProvider({
   }
 
   async function logout() {
+    // A refresh in flight would rotate the token being revoked and could save it after the clear below.
+    await manager.settle();
     const session = manager.getSession();
     if (session) {
       await api.logout(session.refreshToken).catch(() => undefined);
@@ -77,9 +78,7 @@ export function AuthProvider({
   }
 
   return (
-    <AuthContext.Provider
-      value={{ user: current?.user, accessToken: current?.accessToken, session: manager, loading, login, logout }}
-    >
+    <AuthContext.Provider value={{ user: current?.user, session: manager, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

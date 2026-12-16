@@ -5,7 +5,7 @@ import type { AuthUser, RefreshResponse } from "@qqs/contracts";
 import { ApiError } from "../../shared/http/api-error";
 import { createSessionManager, decodeTokenExpiry } from "./session-manager";
 import type { StoredSession } from "./token-storage";
-import { fakeJwt } from "./test-tokens";
+import { fakeJwt } from "./token-fixtures";
 
 const NOW_MS = 1_800_000_000_000;
 const nowSeconds = NOW_MS / 1000;
@@ -197,4 +197,42 @@ test("getAccessToken falls back to the stored token when proactive refresh is of
 
   assert.equal(await manager.getAccessToken(), token);
   assert.deepEqual(manager.getSession(), session(token));
+});
+
+test("settle waits for the in-flight refresh to persist the rotated pair", async () => {
+  const pending = deferred<RefreshResponse>();
+  const storage = memoryStorage();
+  const manager = createSessionManager({ refreshTokens: () => pending.promise, storage, now: () => NOW_MS });
+  manager.setSession(session("access-1"));
+  const refreshing = manager.refresh();
+
+  let settled = false;
+  const settling = manager.settle().then(() => {
+    settled = true;
+  });
+  await Promise.resolve();
+  assert.equal(settled, false);
+
+  pending.resolve({ accessToken: "access-2", refreshToken: "refresh-2" });
+  await settling;
+  await refreshing;
+  assert.equal(storage.saved.at(-1)?.refreshToken, "refresh-2");
+  assert.equal(manager.getSession()?.refreshToken, "refresh-2");
+});
+
+test("settle resolves without a refresh in flight and after a failed one", async () => {
+  const manager = createSessionManager({
+    refreshTokens: async () => {
+      throw new TypeError("Network request failed");
+    },
+    storage: memoryStorage(),
+    now: () => NOW_MS,
+  });
+  await manager.settle();
+  manager.setSession(session("access-1"));
+
+  const refreshing = manager.refresh().catch(() => undefined);
+  await manager.settle();
+  await refreshing;
+  assert.equal(manager.getSession()?.refreshToken, "refresh-1");
 });

@@ -364,6 +364,7 @@ Pendências:
 - testar em aparelho Android real;
 - ~~avaliar o que fazer com a fila parada há mais de 7 dias;~~ resolvido: o limite saiu, e a sincronização com mais de 24 horas de atraso fica visível ao supervisor (`lateSync`);
 - ~~implementar a renovação de sessão no app~~ resolvido: renovação automática com uma requisição de refresh por vez;
-- aceitar por alguns segundos o refresh token anterior quando a resposta da renovação se perde (sinal fraco), para não deslogar o técnico;
+- ~~aceitar por alguns segundos o refresh token anterior quando a resposta da renovação se perde (sinal fraco), para não deslogar o técnico;~~ resolvido: janela de 60 segundos para repetir a renovação enquanto o sucessor ainda não foi usado;
 - criar a limpeza periódica de refresh tokens consumidos;
+- serializar por família (advisory lock) a rotação e a revogação de refresh tokens, para fechar a corrida rara entre as duas;
 - ~~resolver as 3 vulnerabilidades moderadas do Expo~~ resolvido com `overrides` do `minimatch` no `package.json`; dependências de produção sem vulnerabilidades.
