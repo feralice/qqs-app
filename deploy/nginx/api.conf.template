@@ -1,0 +1,39 @@
+# Rendered by the nginx image at startup: only ${API_DOMAIN} is replaced.
+server_tokens off;
+
+server {
+    listen 80;
+    server_name ${API_DOMAIN};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${API_DOMAIN};
+
+    ssl_certificate /etc/letsencrypt/live/${API_DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${API_DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # The API rejects JSON bodies above 512 KB itself.
+    client_max_body_size 1m;
+
+    gzip on;
+    gzip_types application/json text/csv;
+
+    location / {
+        proxy_pass http://api:3333;
+        proxy_set_header Host $host;
+        # Overwrite instead of appending, so clients cannot forge the IP the login limiter sees.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

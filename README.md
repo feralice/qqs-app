@@ -112,6 +112,27 @@ Antes do primeiro deploy, confira também:
 
 Os PDFs de checklist e as transcrições do cliente saíram do controle de versão, mas continuam no histórico antigo do git.
 
+## Ambiente de teste na AWS
+
+`infra/aws/qqs-teste.yaml` (CloudFormation) cria um servidor Lightsail em São Paulo com IP fixo, firewall (80 e 443 abertos; SSH só pelo console do Lightsail) e, se um e-mail for informado, um alerta de orçamento. No primeiro boot o servidor instala Docker, baixa este repositório e sobe `deploy/docker-compose.yml`: PostgreSQL 16, a API, Nginx e Certbot. As senhas do banco e o `JWT_SECRET` são gerados no próprio servidor, em `/opt/qqs-app/deploy/.env`, e a API fica em `https://api.<ip-com-hifens>.sslip.io` com certificado do Let's Encrypt.
+
+```bash
+aws cloudformation deploy --region sa-east-1 --stack-name qqs-teste \
+  --template-file infra/aws/qqs-teste.yaml --parameter-overrides BudgetEmail=voce@exemplo.com
+aws lightsail reboot-instance --region sa-east-1 --instance-name qqs-teste   # passa a usar o IP fixo
+aws cloudformation describe-stacks --region sa-east-1 --stack-name qqs-teste --query "Stacks[0].Outputs"
+```
+
+O banco começa vazio. Para criar a primeira conta de supervisor, abra o SSH pelo console do Lightsail e rode:
+
+```bash
+cd /opt/qqs-app/deploy && read -rsp "Senha: " SENHA && echo
+sudo docker compose exec -T -e SUPERVISOR_NAME="Seu nome" -e SUPERVISOR_EMAIL=voce@exemplo.com \
+  -e SUPERVISOR_PASSWORD="$SENHA" api node --import tsx src/create-supervisor.ts
+```
+
+O Lightsail cobra enquanto o servidor existir, mesmo desligado. Ao terminar os testes, apague tudo com `aws cloudformation delete-stack --region sa-east-1 --stack-name qqs-teste`; os dados do servidor se perdem.
+
 ## Verificar o projeto
 
 ```bash

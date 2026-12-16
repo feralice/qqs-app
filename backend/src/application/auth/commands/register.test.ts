@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { InvalidRegistrationError, type User } from "../../../domain/auth/user.js";
-import { createEmployee } from "./register.js";
+import { createEmployee, createSupervisor } from "./register.js";
 import type { PasswordHasher, UserRepository } from "../ports.js";
 
 function fakeUsers(...seed: User[]): UserRepository {
@@ -95,4 +95,22 @@ test("createEmployee rejects passwords above 72 bytes", async () => {
   await assert.rejects(() => createEmployee(deps, { ...base, password: "a".repeat(73) }), InvalidRegistrationError);
   await assert.rejects(() => createEmployee(deps, { ...base, password: "é".repeat(37) }), InvalidRegistrationError);
   assert.ok(await createEmployee(deps, { ...base, password: "a".repeat(72) }));
+});
+
+test("createSupervisor creates a supervisor account with the same validation", async () => {
+  const users = fakeUsers();
+  const result = await createSupervisor(
+    { users, hasher: fakeHasher },
+    { name: " Fernanda ", email: "Dona@Empresa.com", password: "senha-forte-1" },
+  );
+
+  assert.equal(result.role, "supervisor");
+  assert.equal(result.email, "dona@empresa.com");
+  const stored = await users.findByEmail("dona@empresa.com");
+  assert.equal(stored?.role, "supervisor");
+  assert.equal(stored?.passwordHash, "hashed:senha-forte-1");
+  await assert.rejects(
+    createSupervisor({ users, hasher: fakeHasher }, { name: "X", email: "x@y.com", password: "curta" }),
+    InvalidRegistrationError,
+  );
 });

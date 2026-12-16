@@ -23,10 +23,17 @@ export function validateEmployeeProfile(input: Pick<RegisterInput, "name" | "ema
   return { name, email };
 }
 
-export async function createEmployee(
-  deps: { users: UserRepository; hasher: PasswordHasher },
-  input: RegisterInput,
-): Promise<AuthUser> {
+type AccountDeps = { users: UserRepository; hasher: PasswordHasher };
+
+export function createEmployee(deps: AccountDeps, input: RegisterInput): Promise<AuthUser> {
+  return createAccount(deps, input, "employee");
+}
+
+export function createSupervisor(deps: AccountDeps, input: RegisterInput): Promise<AuthUser> {
+  return createAccount(deps, input, "supervisor");
+}
+
+async function createAccount(deps: AccountDeps, input: RegisterInput, role: User["role"]): Promise<AuthUser> {
   const { name, email } = validateEmployeeProfile(input);
   if (input.password.length < PASSWORD_MIN_CHARACTERS) {
     throw new InvalidRegistrationError(`password must have at least ${PASSWORD_MIN_CHARACTERS} characters`);
@@ -45,7 +52,7 @@ export async function createEmployee(
     name,
     email,
     passwordHash: await deps.hasher.hash(input.password),
-    role: "employee",
+    role,
     active: true,
   };
   await deps.users.save(user);

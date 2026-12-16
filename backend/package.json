@@ -12,7 +12,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test --import tsx",
     "test:coverage": "node --test --import tsx --experimental-test-coverage --test-coverage-exclude='**/*.test.ts' --test-coverage-exclude='**/test-support/**' --test-coverage-exclude='**/test-database.ts'",
-    "db:check": "drizzle-kit check"
+    "db:check": "drizzle-kit check",
+    "start": "tsx src/server.ts",
+    "create-supervisor": "tsx src/create-supervisor.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.8",

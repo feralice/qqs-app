@@ -1,0 +1,136 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  QQS App, ambiente de teste: um servidor Lightsail com API, PostgreSQL e Nginx
+  (HTTPS) em Docker, IP fixo e alerta de orçamento. Apague a stack quando não
+  estiver testando: o Lightsail cobra mesmo com o servidor desligado.
+
+Parameters:
+  BudgetEmail:
+    Type: String
+    Default: ""
+    Description: E-mail que recebe o alerta de orçamento. Vazio, o alerta não é criado.
+    AllowedPattern: "^$|^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 10
+    Description: Limite mensal em dólares para o alerta.
+  BundleId:
+    Type: String
+    Default: micro_3_1
+    AllowedValues: [micro_3_1, small_3_1]
+    Description: micro_3_1 (1 GB, US$ 7/mês) ou small_3_1 (2 GB, US$ 12/mês).
+  RepositoryUrl:
+    Type: String
+    Default: https://github.com/feralice/qqs-app.git
+  Branch:
+    Type: String
+    Default: main
+
+Conditions:
+  HasBudgetEmail: !Not [!Equals [!Ref BudgetEmail, ""]]
+
+Resources:
+  Server:
+    Type: AWS::Lightsail::Instance
+    Properties:
+      InstanceName: qqs-teste
+      BlueprintId: ubuntu_24_04
+      BundleId: !Ref BundleId
+      Networking:
+        Ports:
+          # SSH only from the Lightsail browser console, never from the open internet.
+          - Protocol: tcp
+            FromPort: 22
+            ToPort: 22
+            CidrListAliases: [lightsail-connect]
+          - Protocol: tcp
+            FromPort: 80
+            ToPort: 80
+            Cidrs: [0.0.0.0/0]
+          - Protocol: tcp
+            FromPort: 443
+            ToPort: 443
+            Cidrs: [0.0.0.0/0]
+      Tags:
+        - Key: projeto
+          Value: qqs-app
+        - Key: ambiente
+          Value: teste
+      UserData: !Sub |
+        #!/bin/bash
+        set -euxo pipefail
+        export DEBIAN_FRONTEND=noninteractive
+
+        # 1 GB of RAM is tight for Node, PostgreSQL and image builds together.
+        if [ ! -f /swapfile ]; then
+          fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+          echo '/swapfile none swap sw 0 0' >> /etc/fstab
+        fi
+
+        apt-get update
+        apt-get install -y docker.io docker-compose-v2 git unattended-upgrades
+        systemctl enable --now docker unattended-upgrades
+
+        if [ ! -d /opt/qqs-app ]; then
+          git clone --depth 1 --branch ${Branch} ${RepositoryUrl} /opt/qqs-app
+        fi
+
+        cat > /etc/systemd/system/qqs.service <<'UNIT'
+        [Unit]
+        Description=QQS App (API, PostgreSQL e Nginx)
+        After=docker.service network-online.target
+        Wants=network-online.target
+        Requires=docker.service
+
+        [Service]
+        Type=oneshot
+        RemainAfterExit=yes
+        ExecStart=/opt/qqs-app/deploy/start.sh
+
+        [Install]
+        WantedBy=multi-user.target
+        UNIT
+        systemctl daemon-reload
+        systemctl enable --now qqs.service
+
+  ServerIp:
+    Type: AWS::Lightsail::StaticIp
+    Properties:
+      StaticIpName: qqs-teste-ip
+      AttachedTo: !Ref Server
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasBudgetEmail
+    Properties:
+      Budget:
+        BudgetName: qqs-teste-mensal
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetEmail
+
+Outputs:
+  PublicIp:
+    Value: !GetAtt ServerIp.IpAddress
+  ApiUrl:
+    Description: Endereço da API (vale depois do reboot feito pelo script de deploy).
+    Value: !Sub
+      - "https://api.${Dashed}.sslip.io"
+      - Dashed: !Join ["-", !Split [".", !GetAtt ServerIp.IpAddress]]
