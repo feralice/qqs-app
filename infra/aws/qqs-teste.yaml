@@ -85,7 +85,7 @@ Resources:
         [Service]
         Type=oneshot
         RemainAfterExit=yes
-        ExecStart=/opt/qqs-app/deploy/start.sh
+        ExecStart=/bin/bash /opt/qqs-app/deploy/start.sh
 
         [Install]
         WantedBy=multi-user.target
