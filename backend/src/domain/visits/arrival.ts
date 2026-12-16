@@ -1,14 +1,11 @@
 import { distanceMeters, isOutsideRadius, type ArrivalLocation, type ClientLocation } from "@qqs/contracts";
 
-const MAX_QUEUED_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-
-// The offline queue may deliver an action days after the device recorded it. A device clock running
-// ahead must not lose field data, so a future timestamp is accepted and clamped to the server clock.
-// Returns undefined for unparseable or too old timestamps.
+// The offline queue may deliver an action days or weeks after the device recorded it, and field data
+// must never be lost: any past timestamp is kept as recorded (late syncs are flagged, not refused).
+// A device clock running ahead is clamped to the server clock. Returns undefined only when unparseable.
 export function resolveDeviceTime(at: string, now: Date): string | undefined {
   const time = Date.parse(at);
   if (Number.isNaN(time)) return undefined;
-  if (time < now.getTime() - MAX_QUEUED_AGE_MS) return undefined;
   return time > now.getTime() ? now.toISOString() : at;
 }
 

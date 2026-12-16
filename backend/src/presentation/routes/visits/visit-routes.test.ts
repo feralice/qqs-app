@@ -378,13 +378,62 @@ async function startedVisitApp() {
   return { app, headers, finish };
 }
 
-test("POST /visits/:id/start rejects an arrival older than seven days by the server clock", async () => {
+test("POST /visits/:id/start accepts an arrival synced ten days late and flags it", async () => {
   const response = await request({
     method: "POST",
     url: "/visits/visit-001/start",
-    body: { operationId: "op-stale", arrivedAt: "2026-09-14T15:59:00.000Z", location: { latitude: -3.102, longitude: -60.0251 } },
+    body: { operationId: "op-stale", arrivedAt: "2026-09-12T16:00:00.000Z", location: { latitude: -3.102, longitude: -60.0251 } },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response._getJSONData().arrival.arrivedAt, "2026-09-12T16:00:00.000Z");
+  assert.equal(response._getJSONData().lateSync, true);
+});
+
+test("POST /visits/:id/start still rejects an unparseable arrival time", async () => {
+  const response = await request({
+    method: "POST",
+    url: "/visits/visit-001/start",
+    body: { operationId: "op-garbage", arrivedAt: "not-a-date", location: { latitude: -3.102, longitude: -60.0251 } },
   });
   assert.equal(response.statusCode, 400);
+});
+
+test("a visit synced on time is not flagged as late", async () => {
+  const { finish } = await startedVisitApp();
+  const response = await finish({ operationId: "op-finish-fresh", finishedAt: "2026-09-22T15:30:00.000Z" });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response._getJSONData().lateSync, false);
+});
+
+test("POST /visits/:id/finish flags a departure received 30 hours after the device time", async () => {
+  const app = await createAppWithClock({ clock: fixedClock("2026-09-23T20:00:00.000Z") });
+  const headers = { authorization: `Bearer ${await login(app, "employee")}` };
+  await call(app, {
+    method: "POST", url: "/visits/visit-001/start", headers,
+    body: { operationId: "op-start-30h", arrivedAt: "2026-09-23T19:00:00.000Z", location: { latitude: -3.102, longitude: -60.0251 } },
+  });
+  const response = await call(app, {
+    method: "POST", url: "/visits/visit-001/finish", headers,
+    body: { operationId: "op-finish-30h", finishedAt: "2026-09-22T14:00:00.000Z" },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response._getJSONData().durationMinutes, 0);
+  assert.equal(response._getJSONData().lateSync, true);
+});
+
+test("replaying an applied arrival thirty days later returns the same visit", async () => {
+  let now = "2026-09-22T16:00:00.000Z";
+  const app = await createAppWithClock({ clock: { now: () => new Date(now) } });
+  const headers = { authorization: `Bearer ${await login(app, "employee")}` };
+  const body = { operationId: "op-replay-30d", arrivedAt: "2026-09-22T15:00:00.000Z", location: { latitude: -3.102, longitude: -60.0251 } };
+  const first = await call(app, { method: "POST", url: "/visits/visit-001/start", headers, body });
+  now = "2026-10-22T16:00:00.000Z";
+  const replay = await call(app, { method: "POST", url: "/visits/visit-001/start", headers: { authorization: `Bearer ${await login(app, "employee")}` }, body });
+
+  assert.equal(first.statusCode, 200);
+  assert.equal(replay.statusCode, 200);
+  assert.deepEqual(replay._getJSONData(), first._getJSONData());
+  assert.equal(replay._getJSONData().lateSync, false);
 });
 
 test("POST /visits/:id/finish stores attendants from the user records", async () => {

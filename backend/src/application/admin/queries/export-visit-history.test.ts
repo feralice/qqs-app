@@ -17,6 +17,7 @@ const visits: Visit[] = [
     arrivalDistanceMeters: 1916,
     outsideRadius: true,
     arrivalJustification: "Portão lateral",
+    arrivalReceivedAt: "2026-10-02T12:05:00.001Z",
     leftAt: "2026-10-01T13:05:00.000Z",
     durationMinutes: 60,
   },
@@ -36,9 +37,10 @@ test("exports only the filtered visits with readable labels", async () => {
 
   assert.equal(rest.length, 0);
   assert.match(header, /^Agendada para;Empresa;Técnico;Status/);
+  assert.match(header, /;Sincronizada com atraso$/);
   assert.equal(
     row,
-    "2026-10-01T12:00:00.000Z;Gases da Amazônia;Ana Souza;Concluída;2026-10-01T12:05:00.000Z;1916;Sim;Portão lateral;2026-10-01T13:05:00.000Z;60;",
+    "2026-10-01T12:00:00.000Z;Gases da Amazônia;Ana Souza;Concluída;2026-10-01T12:05:00.000Z;1916;Sim;Portão lateral;2026-10-01T13:05:00.000Z;60;;Sim",
   );
 });
 
@@ -57,4 +59,13 @@ test("exports every technician of a visit in the Técnico column", async () => {
   );
 
   assert.match(csv, /Ana Souza, Bruno Lima/);
+});
+
+test("marks a visit synced on time as Não in the late sync column", async () => {
+  const onTime: Visit[] = [{ ...visits[0], arrivalReceivedAt: "2026-10-01T12:06:00.000Z" }];
+  const csv = await exportVisitHistory(
+    { visits: { list: async () => onTime }, employees: { list: async () => [] }, exporter: new CsvExporter() },
+    { from: "2026-10-01", to: "2026-10-31" },
+  );
+  assert.match(csv.trimEnd(), /;Não$/);
 });

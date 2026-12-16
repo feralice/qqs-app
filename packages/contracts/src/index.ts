@@ -172,6 +172,8 @@ export type VisitDetails = VisitSummary & {
   photos?: VisitPhoto[];
   reschedules?: VisitReschedule[];
   finishedAt?: string;
+  // Set by the server; visits created on the device before their first sync have no value.
+  lateSync?: boolean;
   syncStatus: SyncStatus;
 };
 

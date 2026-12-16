@@ -38,6 +38,7 @@ export type Visit = {
   arrivalDistanceMeters?: number;
   outsideRadius?: boolean;
   arrivalJustification?: string;
+  arrivalReceivedAt?: string;
   lastStartOperationId?: OperationId;
   leftAt?: string;
   departureLocation?: ArrivalLocation;
@@ -46,9 +47,25 @@ export type Visit = {
   attendants?: EmployeeSummary[];
   photos?: VisitPhoto[];
   finishedAt?: string;
+  finishReceivedAt?: string;
   lastFinishOperationId?: OperationId;
   version?: number;
 };
+
+const LATE_SYNC_THRESHOLD_MS = 24 * 60 * 60 * 1000;
+
+function receivedLate(deviceTime?: string, receivedAt?: string): boolean {
+  if (!deviceTime || !receivedAt) return false;
+  return Date.parse(receivedAt) - Date.parse(deviceTime) > LATE_SYNC_THRESHOLD_MS;
+}
+
+// A visit is synced late when the server received its arrival or its finish more than
+// 24 hours after the time recorded on the device.
+export function isLateSync(
+  visit: Pick<Visit, "arrivedAt" | "arrivalReceivedAt" | "finishedAt" | "finishReceivedAt">,
+): boolean {
+  return receivedLate(visit.arrivedAt, visit.arrivalReceivedAt) || receivedLate(visit.finishedAt, visit.finishReceivedAt);
+}
 
 export class VisitNotFoundError extends NotFoundError {
   constructor() {

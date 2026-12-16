@@ -1,7 +1,7 @@
 import type { EmployeeSummary } from "@qqs/contracts";
 
 import type { Column, TabularExporter } from "../../common/tabular-exporter.js";
-import { assignedEmployeeIds, type Visit } from "../../../domain/visits/visit.js";
+import { assignedEmployeeIds, isLateSync, type Visit } from "../../../domain/visits/visit.js";
 import { searchVisitHistory, type VisitHistoryFilters, type VisitHistoryRepository } from "./search-visit-history.js";
 
 const statusLabel: Record<Visit["status"], string> = {
@@ -33,6 +33,7 @@ export async function exportVisitHistory(
     { header: "Check-out", value: (visit) => visit.leftAt },
     { header: "Duração (min)", value: (visit) => visit.durationMinutes },
     { header: "Descrição", value: (visit) => visit.description },
+    { header: "Sincronizada com atraso", value: (visit) => (isLateSync(visit) ? "Sim" : "Não") },
   ];
   return deps.exporter.export(items, columns);
 }

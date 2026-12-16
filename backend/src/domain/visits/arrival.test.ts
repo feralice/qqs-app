@@ -7,10 +7,10 @@ const now = new Date("2026-09-20T12:00:00.000Z");
 const minutes = (count: number) => count * 60_000;
 const shifted = (offsetMs: number) => new Date(now.getTime() + offsetMs).toISOString();
 
-test("resolveDeviceTime keeps a queued action up to seven days old as recorded", () => {
-  assert.equal(resolveDeviceTime(shifted(-minutes(7 * 24 * 60 - 1)), now), shifted(-minutes(7 * 24 * 60 - 1)));
+test("resolveDeviceTime keeps a queued action of any age as recorded", () => {
   assert.equal(resolveDeviceTime(shifted(-minutes(7 * 24 * 60)), now), shifted(-minutes(7 * 24 * 60)));
-  assert.equal(resolveDeviceTime(shifted(-minutes(8 * 24 * 60)), now), undefined);
+  assert.equal(resolveDeviceTime(shifted(-minutes(8 * 24 * 60)), now), shifted(-minutes(8 * 24 * 60)));
+  assert.equal(resolveDeviceTime(shifted(-minutes(365 * 24 * 60)), now), shifted(-minutes(365 * 24 * 60)));
 });
 
 test("resolveDeviceTime clamps a device clock running ahead to the server clock", () => {

@@ -86,6 +86,7 @@ async function finishVisitOnce({ visits: repository, users }: FinishVisitDeps, i
     description: input.description ?? existingVisit?.description,
     attendants: attendants ?? existingVisit?.attendants,
     photos: input.photos ?? existingVisit?.photos,
+    finishReceivedAt: input.now.toISOString(),
     lastFinishOperationId: input.operationId,
   });
 }

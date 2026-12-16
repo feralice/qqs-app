@@ -105,6 +105,7 @@ Antes do primeiro deploy, confira também:
 
 - `TRUST_PROXY=true` é obrigatório atrás de load balancer. Sem ele, todos os clientes caem no mesmo IP do balanceador, e 30 logins com falha bloqueiam o login de todo mundo por 15 minutos.
 - A migração `0006_refresh_token_families` apaga os refresh tokens existentes: no deploy, cada sessão aberta sai uma única vez e a pessoa precisa entrar de novo.
+- Check-in e check-out sincronizados com qualquer atraso são aceitos com o horário do aparelho (só horário futuro é ajustado para o do servidor). Quando o servidor recebe um deles mais de 24 horas depois desse horário, a visita aparece como "Sincronizada com atraso" no app do supervisor e no CSV do histórico. A migração `0009_visit_late_sync` cria as colunas com o horário de recebimento; visitas anteriores a ela nunca aparecem como atrasadas.
 - Operações ainda não sincronizadas continuam guardadas no armazenamento local do aparelho depois do logout e só são enviadas quando o mesmo usuário entrar outra vez.
 - Troque o endereço de exemplo `https://api.exemplo.com.br` em `frontend/eas.json` pela URL real da API antes de gerar builds de produção.
 

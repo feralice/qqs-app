@@ -64,6 +64,13 @@
       "when": 1797366603227,
       "tag": "0008_operation_actor",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797380335648,
+      "tag": "0009_visit_late_sync",
+      "breakpoints": true
     }
   ]
 }

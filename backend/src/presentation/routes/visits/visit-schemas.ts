@@ -59,6 +59,9 @@ export const VisitDetailsSchema = z
       .array(z.object({ from: z.string().optional(), to: z.string(), reason: z.string(), byUserId: z.string(), at: z.string() }))
       .optional(),
     finishedAt: z.string().optional(),
+    lateSync: z
+      .boolean()
+      .describe("Check-in ou check-out recebido pelo servidor mais de 24 horas depois do horário do aparelho."),
     syncStatus: z.enum(["pending", "syncing", "synced", "failed"]),
   })
   .meta({ id: "VisitDetails" }) satisfies z.ZodType<VisitDetails>;

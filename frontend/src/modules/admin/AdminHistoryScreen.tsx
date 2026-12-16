@@ -8,9 +8,10 @@ import { Card } from "../../shared/ui/components/Card";
 import { Banner, EmptyState } from "../../shared/ui/components/Feedback";
 import { ScreenHeader } from "../../shared/ui/components/ScreenHeader";
 import { Screen } from "../../shared/ui/layout/Screen";
+import { LateSyncBadge } from "./LateSyncBadge";
 import { styles } from "./AdminHistoryScreen.styles";
 
-export type AdminHistoryItem = { id: string; clientName: string; status: string; scheduledFor: string };
+export type AdminHistoryItem = { id: string; clientName: string; status: string; scheduledFor: string; lateSync?: boolean };
 
 type AdminHistoryScreenProps = {
   items?: AdminHistoryItem[];
@@ -88,6 +89,7 @@ export function AdminHistoryScreen({
                 <View style={styles.info}>
                   <Text style={styles.heading}>{item.clientName}</Text>
                   {item.scheduledFor && <Text style={styles.muted}>{new Date(item.scheduledFor).toLocaleDateString("pt-BR")}</Text>}
+                  <LateSyncBadge lateSync={item.lateSync} />
                 </View>
                 <Badge label={statusNames[item.status] ?? item.status} variant={item.status === "completed" ? "success" : item.status === "in_progress" ? "accent" : "neutral"} />
               </View>

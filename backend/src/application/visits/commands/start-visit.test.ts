@@ -47,6 +47,7 @@ test("startVisit inside the radius records arrival, distance and no flag", async
     arrivalDistanceMeters: 16,
     outsideRadius: false,
     arrivalJustification: undefined,
+    arrivalReceivedAt: "2026-09-20T12:30:00.000Z",
     lastStartOperationId: "operation-1",
   });
 });
@@ -174,9 +175,16 @@ test("startVisit accepts an arrival queued offline for almost a week", async () 
   assert.equal(visit.status, "in_progress");
 });
 
-test("startVisit refuses an arrival older than seven days", async () => {
-  const eightDaysLater = new Date(Date.parse(base.arrivedAt) + 8 * 24 * 60 * 60_000);
-  await assert.rejects(startVisit(repositoryWith(), { ...base, location: insideRadius, now: eightDaysLater }), InvalidArrivalDataError);
+test("startVisit keeps an arrival synced ten days late and records when the server received it", async () => {
+  const tenDaysLater = new Date(Date.parse(base.arrivedAt) + 10 * 24 * 60 * 60_000);
+  const visit = await startVisit(repositoryWith(), { ...base, location: insideRadius, now: tenDaysLater });
+  assert.equal(visit.status, "in_progress");
+  assert.equal(visit.arrivedAt, base.arrivedAt);
+  assert.equal(visit.arrivalReceivedAt, tenDaysLater.toISOString());
+});
+
+test("startVisit still refuses an unparseable arrival time", async () => {
+  await assert.rejects(startVisit(repositoryWith(), { ...base, arrivedAt: "not-a-date" }), InvalidArrivalDataError);
 });
 
 test("startVisit accepts an arrival from a device clock two hours ahead and stores the server time", async () => {
@@ -186,14 +194,14 @@ test("startVisit accepts an arrival from a device clock two hours ahead and stor
   assert.equal(visit.arrivedAt, twoHoursEarlier.toISOString());
 });
 
-test("a retry of an applied arrival still returns the visit after the time window closed", async () => {
+test("a retry of an applied arrival thirty days later returns the stored visit unchanged", async () => {
   const repository = repositoryWith();
   const first = await startVisit(repository, { ...base, location: insideRadius });
 
   const retry = await startVisit(repository, {
     ...base,
     location: insideRadius,
-    now: new Date(Date.parse(base.arrivedAt) + 8 * 24 * 60 * 60_000),
+    now: new Date(Date.parse(base.arrivedAt) + 30 * 24 * 60 * 60_000),
   });
   assert.deepEqual(retry, first);
 });

@@ -1,6 +1,6 @@
 import type { VisitDetails } from "@qqs/contracts";
 
-import { assignedEmployeeIds, type Visit } from "../../../domain/visits/visit.js";
+import { assignedEmployeeIds, isLateSync, type Visit } from "../../../domain/visits/visit.js";
 
 export function toVisitDetails(visit: Visit): VisitDetails {
   const systems = visit.systems ?? [];
@@ -32,6 +32,7 @@ export function toVisitDetails(visit: Visit): VisitDetails {
     photos: visit.photos,
     reschedules: visit.reschedules?.length ? visit.reschedules : undefined,
     finishedAt: visit.finishedAt,
+    lateSync: isLateSync(visit),
     syncStatus: "synced",
   };
 }

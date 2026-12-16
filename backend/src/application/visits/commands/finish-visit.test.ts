@@ -179,14 +179,20 @@ const finishInput = {
 };
 const day = 24 * 60 * 60_000;
 
-test("finishVisit accepts a departure queued offline for almost a week and refuses one older than seven days", async () => {
-  const finishedTime = Date.parse(finishInput.finishedAt);
+test("finishVisit keeps a departure queued offline for weeks and records when the server received it", async () => {
+  const receivedAt = new Date(Date.parse(finishInput.finishedAt) + 30 * day);
+  const visit = await finishVisit(deps(await startedVisit()), { ...finishInput, now: receivedAt });
+  assert.equal(visit.status, "completed");
+  assert.equal(visit.finishedAt, finishInput.finishedAt);
+  assert.equal(visit.durationMinutes, 60);
+  assert.equal(visit.finishReceivedAt, receivedAt.toISOString());
+});
+
+test("finishVisit still refuses an unparseable departure time", async () => {
   await assert.rejects(
-    finishVisit(deps(await startedVisit()), { ...finishInput, now: new Date(finishedTime + 8 * day) }),
+    finishVisit(deps(await startedVisit()), { ...finishInput, finishedAt: "not-a-date" }),
     InvalidDepartureDataError,
   );
-  const visit = await finishVisit(deps(await startedVisit()), { ...finishInput, now: new Date(finishedTime + 7 * day - 60_000) });
-  assert.equal(visit.status, "completed");
 });
 
 test("finishVisit accepts a departure from a device clock running ahead and computes duration from the server time", async () => {
@@ -233,10 +239,10 @@ test("finishVisit drops unknown or inactive attendants and keeps the valid ones"
   assert.deepEqual(visit.attendants, [{ id: "emp-2", name: "Marcos Lima", email: "marcos@qqs.com", role: "employee" }]);
 });
 
-test("a retry of an applied departure still returns the visit after the time window closed", async () => {
+test("a retry of an applied departure thirty days later returns the stored visit unchanged", async () => {
   const repository = await startedVisit();
   const first = await finishVisit(deps(repository), finishInput);
 
-  const retry = await finishVisit(deps(repository), { ...finishInput, now: new Date(Date.parse(finishInput.finishedAt) + 8 * day) });
+  const retry = await finishVisit(deps(repository), { ...finishInput, now: new Date(Date.parse(finishInput.finishedAt) + 30 * day) });
   assert.deepEqual(retry, first);
 });

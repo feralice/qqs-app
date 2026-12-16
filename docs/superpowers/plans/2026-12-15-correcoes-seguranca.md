@@ -362,7 +362,8 @@ Decisões tomadas durante a execução:
 Pendências:
 - confirmar `android.package` e a URL real da API no `eas.json`;
 - testar em aparelho Android real;
-- avaliar o que fazer com a fila parada há mais de 7 dias;
-- implementar a renovação de sessão no app, que nunca chama `/auth/refresh` (o token expira em 15 min, problema anterior a este plano);
+- ~~avaliar o que fazer com a fila parada há mais de 7 dias;~~ resolvido: o limite saiu, e a sincronização com mais de 24 horas de atraso fica visível ao supervisor (`lateSync`);
+- ~~implementar a renovação de sessão no app~~ resolvido: renovação automática com uma requisição de refresh por vez;
+- aceitar por alguns segundos o refresh token anterior quando a resposta da renovação se perde (sinal fraco), para não deslogar o técnico;
 - criar a limpeza periódica de refresh tokens consumidos;
-- resolver as 3 vulnerabilidades moderadas que só saem com um major do Expo.
+- ~~resolver as 3 vulnerabilidades moderadas do Expo~~ resolvido com `overrides` do `minimatch` no `package.json`; dependências de produção sem vulnerabilidades.

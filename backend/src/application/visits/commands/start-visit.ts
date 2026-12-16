@@ -74,6 +74,7 @@ async function startVisitOnce(repository: VisitRepository, input: StartVisitInpu
     arrivalDistanceMeters: radius.distanceMeters,
     outsideRadius: radius.outsideRadius,
     arrivalJustification: justification,
+    arrivalReceivedAt: input.now.toISOString(),
     lastStartOperationId: input.operationId,
   });
 }

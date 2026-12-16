@@ -89,7 +89,7 @@ A interface usa a seguinte paleta:
 
 PostgreSQL é o banco remoto e Drizzle é o adaptador. Sem `DATABASE_URL`, o backend usa PGlite persistido localmente; testes usam PGlite em memória. Migrações SQL em `backend/drizzle` são aplicadas ao abrir o banco. O seed não roda em produção.
 
-O aparelho mantém ids estáveis para visitas e operações. A criação verifica o id da visita; início e conclusão guardam ids de operação. Ações admin persistem respostas em `processed_operations`. Alteração e registro de idempotência ainda não fazem parte de uma transação única, portanto não oferecem execução única para toda condição de falha ou concorrência. Veja [ADR 0005](../adr/0005-offline-fila-idempotencia.md).
+O aparelho mantém ids estáveis para visitas e operações. A criação verifica o id da visita; início e conclusão guardam ids de operação. Ações admin persistem respostas em `processed_operations`. Alteração e registro de idempotência ainda não fazem parte de uma transação única, portanto não oferecem execução única para toda condição de falha ou concorrência. Veja [ADR 0005](../adr/0005-offline-fila-idempotencia.md). Início e conclusão aceitam horário do aparelho de qualquer data passada; o servidor guarda quando recebeu cada um e marca a visita como sincronizada com atraso (`lateSync`) se a diferença passar de 24 horas.
 
 O histórico usa o mesmo filtro em JSON e CSV. O CSV tem separador `;`, BOM UTF-8 e proteção contra células interpretadas como fórmulas.
 

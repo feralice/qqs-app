@@ -34,6 +34,7 @@ test("save round-trips arrival, departure, attendants and photos", async () => {
     outsideRadius: true,
     arrivalJustification: "Portaria afastada",
     lastStartOperationId: "op-start",
+    arrivalReceivedAt: "2026-09-21T13:05:30.000Z",
     leftAt: "2026-09-21T14:05:00.000Z",
     finishedAt: "2026-09-21T14:05:00.000Z",
     departureLocation: { latitude: -3.1, longitude: -60.02 },
@@ -42,7 +43,11 @@ test("save round-trips arrival, departure, attendants and photos", async () => {
     attendants: [{ id: "employee-002", name: "Carlos Silva", email: "carlos.silva@qqs.app", role: "employee" }],
     photos: [{ id: "p-1", uri: "file:///foto.jpg", takenAt: "2026-09-21T13:30:00.000Z" }],
     lastFinishOperationId: "op-finish",
+    finishReceivedAt: "2026-09-23T14:05:00.000Z",
   });
+
+  assert.equal(saved.arrivalReceivedAt, "2026-09-21T13:05:30.000Z");
+  assert.equal(saved.finishReceivedAt, "2026-09-23T14:05:00.000Z");
 
   assert.equal(saved.clientName, "Gases da Amazônia");
   assert.equal(saved.arrivalJustification, "Portaria afastada");

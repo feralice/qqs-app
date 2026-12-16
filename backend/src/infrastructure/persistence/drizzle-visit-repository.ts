@@ -42,6 +42,7 @@ export class DrizzleVisitRepository implements VisitRepository {
       arrivalDistanceMeters: visit.arrivalDistanceMeters ?? null,
       outsideRadius: visit.outsideRadius ?? false,
       arrivalJustification: visit.arrivalJustification ?? null,
+      arrivalReceivedAt: toDate(visit.arrivalReceivedAt),
       lastStartOperationId: visit.lastStartOperationId ?? null,
       leftAt: toDate(visit.leftAt),
       departureLocation: visit.departureLocation ?? null,
@@ -51,6 +52,7 @@ export class DrizzleVisitRepository implements VisitRepository {
       photos: visit.photos ?? null,
       reschedules: visit.reschedules ?? null,
       finishedAt: toDate(visit.finishedAt),
+      finishReceivedAt: toDate(visit.finishReceivedAt),
       lastFinishOperationId: visit.lastFinishOperationId ?? null,
     };
     const { id: _id, ...fields } = row;
@@ -114,6 +116,7 @@ export class DrizzleVisitRepository implements VisitRepository {
       arrivalDistanceMeters: visit.arrivalDistanceMeters ?? undefined,
       outsideRadius: visit.outsideRadius,
       arrivalJustification: visit.arrivalJustification ?? undefined,
+      arrivalReceivedAt: toIso(visit.arrivalReceivedAt),
       lastStartOperationId: visit.lastStartOperationId ?? undefined,
       leftAt: toIso(visit.leftAt),
       departureLocation: visit.departureLocation ?? undefined,
@@ -123,6 +126,7 @@ export class DrizzleVisitRepository implements VisitRepository {
       photos: visit.photos ?? undefined,
       reschedules: visit.reschedules ?? undefined,
       finishedAt: toIso(visit.finishedAt),
+      finishReceivedAt: toIso(visit.finishReceivedAt),
       lastFinishOperationId: visit.lastFinishOperationId ?? undefined,
       version: visit.version,
     }));
