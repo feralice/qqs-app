@@ -13,9 +13,9 @@ import { createVisitApi } from "../../src/modules/visits/visit-api";
 
 export default function VisitRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { accessToken, user } = useAuth();
+  const { session, user } = useAuth();
   const device = useDeviceData();
-  const api = useMemo(() => createVisitApi(accessToken), [accessToken]);
+  const api = useMemo(() => createVisitApi(session), [session]);
   const locationProvider = useMemo(() => withLocationTimeout(new ExpoLocationProvider()), []);
   const [visit, setVisit] = useState<VisitDetails | null>();
 

@@ -21,20 +21,18 @@ export type VisitApi = {
 };
 
 import { getDefaultApiUrl } from "../auth/auth-api";
+import { authorizedFetch, type AuthCredentials } from "../auth/authorized-fetch";
 import { ApiError } from "../../shared/http/api-error";
 
 export function createVisitApi(
-  accessToken?: string,
+  credentials?: AuthCredentials,
   fetcher: typeof fetch = fetch,
   baseUrl?: string,
 ): VisitApi {
-  async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  async function request<T>(path: string, init?: Omit<RequestInit, "headers">): Promise<T> {
     const activeBaseUrl = baseUrl ?? getDefaultApiUrl();
-    const response = await fetcher(`${activeBaseUrl}${path}`, {
-      headers: {
-        "Content-Type": "application/json",
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
+    const response = await authorizedFetch(credentials, fetcher, `${activeBaseUrl}${path}`, {
+      headers: { "Content-Type": "application/json" },
       ...init,
     });
     if (!response.ok) {

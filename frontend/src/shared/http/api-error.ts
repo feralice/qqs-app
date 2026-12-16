@@ -1,6 +1,9 @@
 export class ApiError extends Error {
-  constructor(readonly status: number) {
-    super(`request failed: ${status}`);
+  constructor(
+    readonly status: number,
+    message = `request failed: ${status}`,
+  ) {
+    super(message);
   }
 }
 

@@ -9,9 +9,9 @@ import { createVisitApi } from "../visits/visit-api";
 import type { AdminScheduleDraft } from "./AdminScheduleModal";
 
 export function useAdminData() {
-  const { accessToken } = useAuth();
-  const visitApi = useMemo(() => createVisitApi(accessToken), [accessToken]);
-  const clientApi = useMemo(() => createClientApi(accessToken), [accessToken]);
+  const { session } = useAuth();
+  const visitApi = useMemo(() => createVisitApi(session), [session]);
+  const clientApi = useMemo(() => createClientApi(session), [session]);
   const [visits, setVisits] = useState<VisitDetails[]>([]);
   const [employees, setEmployees] = useState<EmployeeSummary[]>([]);
   const [clients, setClients] = useState<ClientSummary[]>([]);

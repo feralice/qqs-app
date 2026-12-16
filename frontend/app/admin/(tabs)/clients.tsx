@@ -7,8 +7,8 @@ import { ClientsScreen } from "../../../src/modules/clients/ClientsScreen";
 
 export default function AdminClients() {
   const router = useRouter();
-  const { accessToken } = useAuth();
-  const api = useMemo(() => createClientApi(accessToken), [accessToken]);
+  const { session } = useAuth();
+  const api = useMemo(() => createClientApi(session), [session]);
   const [reloadKey, setReloadKey] = useState(0);
 
   useFocusEffect(useCallback(() => setReloadKey((value) => value + 1), []));

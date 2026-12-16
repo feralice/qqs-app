@@ -8,8 +8,8 @@ import { AppShell } from "../../../src/modules/auth/AppShell";
 
 export default function NewClient() {
   const router = useRouter();
-  const { accessToken } = useAuth();
-  const api = useMemo(() => createClientApi(accessToken), [accessToken]);
+  const { session } = useAuth();
+  const api = useMemo(() => createClientApi(session), [session]);
   return (
     <AppShell>
       <ClientEditorScreen api={api} onDone={() => router.back()} onBack={() => router.back()} />

@@ -6,6 +6,7 @@ import type {
 } from "@qqs/contracts";
 
 import { getDefaultApiUrl } from "../auth/auth-api";
+import { authorizedFetch, type AuthCredentials } from "../auth/authorized-fetch";
 import { ApiError } from "../../shared/http/api-error";
 
 export type ClientApi = {
@@ -15,13 +16,10 @@ export type ClientApi = {
   addSystem(id: string, request: AddClientSystemRequest): Promise<ClientSummary>;
 };
 
-export function createClientApi(accessToken?: string, fetcher: typeof fetch = fetch, baseUrl?: string): ClientApi {
-  async function request<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await fetcher(`${baseUrl ?? getDefaultApiUrl()}${path}`, {
-      headers: {
-        "Content-Type": "application/json",
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
+export function createClientApi(credentials?: AuthCredentials, fetcher: typeof fetch = fetch, baseUrl?: string): ClientApi {
+  async function request<T>(path: string, init?: Omit<RequestInit, "headers">): Promise<T> {
+    const response = await authorizedFetch(credentials, fetcher, `${baseUrl ?? getDefaultApiUrl()}${path}`, {
+      headers: { "Content-Type": "application/json" },
       ...init,
     });
     if (!response.ok) throw new ApiError(response.status);

@@ -1,6 +1,8 @@
 import type { AdminDashboardSummary } from "@qqs/contracts";
 
+import { ApiError } from "../../shared/http/api-error";
 import { getDefaultApiUrl } from "../auth/auth-api";
+import { authorizedFetch, type AuthCredentials } from "../auth/authorized-fetch";
 
 export type AdminHistoryItem = {
   id: string;
@@ -9,6 +11,7 @@ export type AdminHistoryItem = {
   employeeId: string;
   status: string;
   scheduledFor?: string;
+  lateSync?: boolean;
 };
 
 export type AdminApi = {
@@ -17,13 +20,13 @@ export type AdminApi = {
   reassignVisit(visitId: string, employeeId: string, operationId: string): Promise<void>;
 };
 
-export function createAdminApi(accessToken?: string, fetcher: typeof fetch = fetch, baseUrl?: string): AdminApi {
-  async function request<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await fetcher(`${baseUrl ?? getDefaultApiUrl()}${path}`, {
-      headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+export function createAdminApi(credentials?: AuthCredentials, fetcher: typeof fetch = fetch, baseUrl?: string): AdminApi {
+  async function request<T>(path: string, init?: Omit<RequestInit, "headers">): Promise<T> {
+    const response = await authorizedFetch(credentials, fetcher, `${baseUrl ?? getDefaultApiUrl()}${path}`, {
+      headers: { "Content-Type": "application/json" },
       ...init,
     });
-    if (!response.ok) throw new Error(`request failed: ${response.status}`);
+    if (!response.ok) throw new ApiError(response.status);
     return (await response.json()) as T;
   }
 

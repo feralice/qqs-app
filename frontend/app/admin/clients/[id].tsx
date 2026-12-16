@@ -9,8 +9,8 @@ import { AppShell } from "../../../src/modules/auth/AppShell";
 export default function EditClient() {
   const router = useRouter();
   const { id, section } = useLocalSearchParams<{ id: string; section?: string }>();
-  const { accessToken } = useAuth();
-  const api = useMemo(() => createClientApi(accessToken), [accessToken]);
+  const { session } = useAuth();
+  const api = useMemo(() => createClientApi(session), [session]);
   return (
     <AppShell>
       <ClientEditorScreen

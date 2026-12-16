@@ -13,13 +13,14 @@ import { ScreenHeader } from "../../../src/shared/ui/components/ScreenHeader";
 import { RescheduleSheet } from "../../../src/modules/visits/RescheduleSheet";
 import { createLocalId } from "../../../src/modules/sync/local-id";
 import { Screen } from "../../../src/shared/ui/layout/Screen";
+import { LateSyncBadge } from "../../../src/modules/admin/LateSyncBadge";
 import { styles } from "../../../src/modules/admin/AdminHistoryScreen.styles";
 
 export default function AdminVisit() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { accessToken } = useAuth();
-  const api = useMemo(() => createVisitApi(accessToken), [accessToken]);
+  const { session } = useAuth();
+  const api = useMemo(() => createVisitApi(session), [session]);
   const [visit, setVisit] = useState<VisitDetails | null>();
   const [rescheduling, setRescheduling] = useState(false);
 
@@ -42,7 +43,8 @@ export default function AdminVisit() {
         {visit === null && <Banner tone="danger" message="Não foi possível carregar esta visita." />}
         {visit && (
           <Card>
-            {visit.clientAddress && <Text style={styles.muted}>{visit.clientAddress}</Text>}
+            <LateSyncBadge lateSync={visit.lateSync} />
+            {visit.clientAddress &&<Text style={styles.muted}>{visit.clientAddress}</Text>}
             {visit.scheduledFor && <Text style={styles.muted}>{new Date(visit.scheduledFor).toLocaleString("pt-BR")}</Text>}
             {visit.description && <Text style={styles.muted}>{visit.description}</Text>}
             {visit.reschedules?.map((entry) => (

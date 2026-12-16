@@ -1,12 +1,11 @@
 import { Platform } from "react-native";
 
 import { getDefaultApiUrl } from "../auth/auth-api";
+import { authorizedFetch, type AuthCredentials } from "../auth/authorized-fetch";
 
-export async function exportHistoryCsv(accessToken: string | undefined, period: { from: string; to: string }): Promise<void> {
+export async function exportHistoryCsv(credentials: AuthCredentials, period: { from: string; to: string }): Promise<void> {
   const query = new URLSearchParams(period);
-  const response = await fetch(`${getDefaultApiUrl()}/admin/history.csv?${query}`, {
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
-  });
+  const response = await authorizedFetch(credentials, fetch, `${getDefaultApiUrl()}/admin/history.csv?${query}`);
   if (!response.ok) throw new Error("history export failed");
   const name = `visitas_${period.from}_${period.to}.csv`;
 

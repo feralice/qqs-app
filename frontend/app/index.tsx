@@ -15,12 +15,12 @@ import { createVisitApi } from "../src/modules/visits/visit-api";
 
 export default function Index() {
   const router = useRouter();
-  const { accessToken, user } = useAuth();
+  const { session, user } = useAuth();
   const device = useDeviceData();
   const [snapshot, setSnapshot] = useState<TechnicianSnapshot>();
   const apis = useMemo(
-    () => ({ visitApi: createVisitApi(accessToken), clientApi: createClientApi(accessToken) }),
-    [accessToken],
+    () => ({ visitApi: createVisitApi(session), clientApi: createClientApi(session) }),
+    [session],
   );
 
   const refresh = useCallback(async () => {

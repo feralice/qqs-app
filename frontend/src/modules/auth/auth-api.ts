@@ -1,5 +1,7 @@
 import type { LoginRequest, LoginResponse, RefreshResponse } from "@qqs/contracts";
 
+import { ApiError } from "../../shared/http/api-error";
+
 export type AuthApi = {
   login(request: LoginRequest): Promise<LoginResponse>;
   refresh(refreshToken: string): Promise<RefreshResponse>;
@@ -28,7 +30,7 @@ export function createAuthApi(
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.error ?? `request failed: ${response.status}`);
+      throw new ApiError(response.status, data.error);
     }
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;

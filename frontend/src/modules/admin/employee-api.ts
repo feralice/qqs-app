@@ -2,17 +2,15 @@ import type { EmployeeSummary, RegisterRequest } from "@qqs/contracts";
 
 import { ApiError } from "../../shared/http/api-error";
 import { getDefaultApiUrl } from "../auth/auth-api";
+import { authorizedFetch, type AuthCredentials } from "../auth/authorized-fetch";
 
 export type EmployeeProfile = Pick<RegisterRequest, "name" | "email">;
 
-export function createEmployeeApi(accessToken?: string) {
+export function createEmployeeApi(credentials?: AuthCredentials, fetcher: typeof fetch = fetch) {
   async function request(path: string, method = "GET", body?: EmployeeProfile | RegisterRequest) {
-    const response = await fetch(`${getDefaultApiUrl()}/admin/employees${path}`, {
+    const response = await authorizedFetch(credentials, fetcher, `${getDefaultApiUrl()}/admin/employees${path}`, {
       method,
-      headers: {
-        "Content-Type": "application/json",
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
+      headers: { "Content-Type": "application/json" },
       body: body && JSON.stringify(body),
     });
     if (!response.ok) throw new ApiError(response.status);

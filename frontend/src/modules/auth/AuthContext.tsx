@@ -1,21 +1,31 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { AuthUser, LoginResponse } from "@qqs/contracts";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import type { AuthUser } from "@qqs/contracts";
 
 import { createAuthApi, type AuthApi } from "./auth-api";
 import { deviceStorage } from "../sync/device-storage";
 import type { KeyValueStorage } from "../sync/key-value-storage";
 import { wipeUserDeviceData } from "../sync/wipe-user-device-data";
-import { tokenStorage } from "./token-storage";
+import { createSessionManager, type SessionManager } from "./session-manager";
+import { tokenStorage, type StoredSession } from "./token-storage";
 
 type AuthState = {
   user?: AuthUser;
   accessToken?: string;
+  session: SessionManager;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | undefined>(undefined);
+
+async function wipeQuietly(storage: KeyValueStorage, userId: string) {
+  try {
+    await wipeUserDeviceData(storage, userId);
+  } catch {
+    // State is already cleared; a storage failure must not surface as an unhandled rejection.
+  }
+}
 
 export function AuthProvider({
   children,
@@ -26,53 +36,50 @@ export function AuthProvider({
   api?: AuthApi;
   storage?: KeyValueStorage;
 }) {
-  const [user, setUser] = useState<AuthUser>();
-  const [accessToken, setAccessToken] = useState<string>();
-  const [refreshToken, setRefreshToken] = useState<string>();
+  const apiRef = useRef(api);
+  const storageRef = useRef(storage);
+  apiRef.current = api;
+  storageRef.current = storage;
+  const [manager] = useState(() =>
+    createSessionManager({
+      refreshTokens: (refreshToken) => apiRef.current.refresh(refreshToken),
+      storage: tokenStorage,
+      onExpired: (previous) => wipeQuietly(storageRef.current, previous.user.id),
+    }),
+  );
+  const [current, setCurrent] = useState<StoredSession>();
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => manager.subscribe(setCurrent), [manager]);
+
   useEffect(() => {
+    // An expired access token is kept as is: the first request refreshes it, so booting offline still works.
     tokenStorage.load().then((session) => {
-      if (session) {
-        setUser(session.user);
-        setAccessToken(session.accessToken);
-        setRefreshToken(session.refreshToken);
-      }
+      if (session && !manager.getSession()) manager.setSession(session);
       setLoading(false);
     });
-  }, []);
+  }, [manager]);
 
-  async function applySession(session: LoginResponse) {
-    setUser(session.user);
-    setAccessToken(session.accessToken);
-    setRefreshToken(session.refreshToken);
+  async function login(email: string, password: string) {
+    const session = await api.login({ email, password });
+    manager.setSession(session);
     await tokenStorage.save(session);
   }
 
-  async function login(email: string, password: string) {
-    await applySession(await api.login({ email, password }));
-  }
-
   async function logout() {
-    if (refreshToken) {
-      await api.logout(refreshToken).catch(() => undefined);
+    const session = manager.getSession();
+    if (session) {
+      await api.logout(session.refreshToken).catch(() => undefined);
     }
-    const userId = user?.id;
-    setUser(undefined);
-    setAccessToken(undefined);
-    setRefreshToken(undefined);
+    manager.setSession(undefined);
     await tokenStorage.clear();
-    if (userId) {
-      try {
-        await wipeUserDeviceData(storage, userId);
-      } catch {
-        // State is already cleared; a storage failure must not surface as an unhandled rejection.
-      }
-    }
+    if (session) await wipeQuietly(storage, session.user.id);
   }
 
   return (
-    <AuthContext.Provider value={{ user, accessToken, loading, login, logout }}>
+    <AuthContext.Provider
+      value={{ user: current?.user, accessToken: current?.accessToken, session: manager, loading, login, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

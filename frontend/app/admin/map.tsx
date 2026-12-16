@@ -15,8 +15,8 @@ import { styles } from "../../src/modules/admin/AdminHistoryScreen.styles";
 
 export default function OperationsMap() {
   const router = useRouter();
-  const { accessToken } = useAuth();
-  const api = useMemo(() => createVisitApi(accessToken), [accessToken]);
+  const { session } = useAuth();
+  const api = useMemo(() => createVisitApi(session), [session]);
   const [visits, setVisits] = useState<VisitDetails[]>();
   const [error, setError] = useState<string>();
 

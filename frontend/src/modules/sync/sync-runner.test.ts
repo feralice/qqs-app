@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { VisitDetails } from "@qqs/contracts";
+import type { AuthUser, VisitDetails } from "@qqs/contracts";
+
+import { createSessionManager } from "../auth/session-manager";
+import { createVisitApi } from "../visits/visit-api";
 
 import { SyncQueue } from "./sync-queue";
 import { createVisitOperationProcessor, syncPending } from "./sync-runner";
@@ -50,4 +53,41 @@ test("an unknown operation type fails instead of being marked as synced", async 
   await queue.process(createVisitOperationProcessor(fakeApi([])));
 
   assert.equal(queue.get("x")?.status, "failed");
+});
+
+function sessionWith(refreshTokens: (refreshToken: string) => Promise<{ accessToken: string; refreshToken: string }>) {
+  const manager = createSessionManager({
+    refreshTokens,
+    storage: { save: async () => undefined, clear: async () => undefined },
+  });
+  manager.setSession({ accessToken: "expired", refreshToken: "refresh-1", user: { id: "u1" } as AuthUser });
+  return manager;
+}
+
+const acceptOnlyRenewed: typeof fetch = async (_input, init) => {
+  const authorization = (init?.headers as Record<string, string>).Authorization;
+  return new Response("{}", { status: authorization === "Bearer renewed" ? 200 : 401 });
+};
+
+test("syncPending renews an expired access token and delivers the operation", async () => {
+  const queue = new SyncQueue();
+  await queue.enqueue({ operationId: "s", entityId: "v1", type: "visit.start", payload: {} });
+  const session = sessionWith(async () => ({ accessToken: "renewed", refreshToken: "refresh-2" }));
+
+  const result = await syncPending(queue, createVisitApi(session, acceptOnlyRenewed, "http://api.test"));
+
+  assert.deepEqual(result, { remaining: 0 });
+});
+
+test("syncPending keeps the operation for a later retry when the refresh is offline", async () => {
+  const queue = new SyncQueue();
+  await queue.enqueue({ operationId: "s", entityId: "v1", type: "visit.start", payload: {} });
+  const session = sessionWith(async () => {
+    throw new TypeError("Network request failed");
+  });
+
+  const result = await syncPending(queue, createVisitApi(session, acceptOnlyRenewed, "http://api.test"));
+
+  assert.deepEqual(result, { remaining: 1 });
+  assert.equal(queue.pending()[0]?.status, "failed");
 });

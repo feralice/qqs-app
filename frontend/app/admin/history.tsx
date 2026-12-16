@@ -15,8 +15,8 @@ function localDate(date: Date): string {
 
 export default function AdminHistory() {
   const router = useRouter();
-  const { accessToken } = useAuth();
-  const api = useMemo(() => createAdminApi(accessToken), [accessToken]);
+  const { session } = useAuth();
+  const api = useMemo(() => createAdminApi(session), [session]);
   const [period, setPeriod] = useState(() => {
     const today = new Date();
     return { from: localDate(new Date(today.getFullYear(), today.getMonth(), 1)), to: localDate(today) };
@@ -41,6 +41,6 @@ export default function AdminHistory() {
   }, [api, period]);
 
   return <AppShell><AdminHistoryScreen items={items} isLoading={loading} error={error} period={period}
-    onExport={() => exportHistoryCsv(accessToken, period)} onFilter={onFilter} onBack={() => router.replace("/admin" as never)}
+    onExport={() => exportHistoryCsv(session, period)} onFilter={onFilter} onBack={() => router.replace("/admin" as never)}
     onOpenVisit={(id) => router.push(`/admin/visit/${encodeURIComponent(id)}` as never)} /></AppShell>;
 }
