@@ -7,7 +7,7 @@
     "test": "node --test --import tsx"
   },
   "devDependencies": {
-    "tsx": "^4.20.5"
+    "tsx": "^4.23.16"
   },
   "exports": {
     ".": "./src/index.ts"
